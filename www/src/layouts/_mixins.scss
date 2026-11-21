@@ -5,7 +5,7 @@
 // $size: int   → pixel count, converted to rem (16 = 1rem) and snapped
 // $rows: int   → snap to multiples of this many rows (2 keeps the row count even)
 @mixin box-grid($dir: up, $property: 'height', $size: null, $rows: 1) {
-  $step: if($rows == 1, var(--gap), calc(var(--gap) * #{$rows}));
+  $step: if(sass($rows == 1): var(--gap); else: calc(var(--gap) * #{$rows}));
 
   @if $property == 'both' {
     @include box-grid($dir, 'height', $size, $rows);

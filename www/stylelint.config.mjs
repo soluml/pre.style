@@ -41,4 +41,17 @@ export default {
       { severity: 'warning', ignorePartialSupport: true },
     ],
   },
+  overrides: [
+    {
+      // Sass's `@if`/`@else` is mistaken for CSS `@when`/`@else`, but Sass
+      // compiles it away before it reaches the browser.
+      files: ['**/*.scss'],
+      rules: {
+        'plugin/no-unsupported-browser-features': [
+          true,
+          { severity: 'warning', ignorePartialSupport: true, ignore: ['css-when-else'] },
+        ],
+      },
+    },
+  ],
 };
