@@ -1,4 +1,5 @@
 @use 'sass:math';
+@use 'sass:string';
 
 // Snap a box dimension to the vertical grid (multiples of --gap).
 // $size: null  → snap the element's intrinsic size (calc-size(auto, …))
@@ -23,6 +24,49 @@
 
   > * {
     grid-column: 2;
+  }
+}
+
+@mixin anchor-grid-content($anchorName, $content) {
+  @supports (height: calc-size(auto, size)) {
+    anchor-name: $anchorName;
+
+    &::before {
+      content: '';
+      pointer-events: none;
+      position: absolute;
+      position-anchor: $anchorName;
+      z-index: -1;
+    }
+
+    &::after {
+      // Monospace, so the label is exactly (character count)ch wide; the line
+      // is two background segments either side of that width plus the gap.
+      $line: linear-gradient(
+        transparent calc(50% - 0.5px),
+        currentcolor 0 calc(50% + 0.5px),
+        transparent 0
+      );
+      $segment: calc((100% - #{string.length($content)}ch) / 2 - 1em) 100%;
+
+      background:
+        $line left / $segment no-repeat,
+        $line right / $segment no-repeat;
+      color: var(--text-faint);
+      content: $content;
+      font-family: var(--font-plex-mono);
+      font-size: var(--step--1);
+      line-height: var(--gap);
+      pointer-events: none;
+      position: absolute;
+      position-anchor: $anchorName;
+      position-area: top center;
+      position-try-fallbacks: flip-block;
+      text-align: center;
+      white-space: nowrap;
+      width: anchor-size(inline, 100%);
+      z-index: -1;
+    }
   }
 }
 
