@@ -45,10 +45,26 @@
     anchor-scope: $anchorName;
 
     &::before {
+      // A crosshair reticle in the top-left and bottom-right corners. The SVG
+      // is a mask so the color comes from a token (a data-URI SVG can't read
+      // currentcolor or light-dark()). Odd viewBox keeps 1px strokes on whole
+      // pixels. A mask can't paint outside its box, so the box grows by one
+      // reticle (half per side) to center each reticle on the original corner,
+      // and + 2 * $border in height moves them out vertically by $border.
+      $size: 25px;
+      $reticle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 25' fill='none' stroke='black'%3E%3Ccircle cx='12.5' cy='12.5' r='7'/%3E%3Cpath d='M12.5 0v25M0 12.5h25'/%3E%3C/svg%3E");
+
+      background-color: var(--border);
       content: '';
+      height: calc(anchor-size(block, 100%) + var(--gap) + #{$size} + 2 * #{$border});
+      mask:
+        $reticle top left / $size no-repeat,
+        $reticle bottom right / $size no-repeat;
       pointer-events: none;
       position: absolute;
       position-anchor: $anchorName;
+      position-area: center center;
+      width: calc(anchor-size(inline, 100%) + #{$size});
       z-index: -1;
     }
 
