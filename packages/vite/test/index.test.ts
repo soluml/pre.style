@@ -693,9 +693,15 @@ describe('dev', () => {
     const main = `${fixture('prepend')}/src/main.ts`;
     const original = readFileSync(file, 'utf8');
     const originalMain = readFileSync(main, 'utf8');
-    writeFileSync(main, "import { scss } from '@pre.style/core';\nexport const v = scss`@include w('abc');`;\n");
+    writeFileSync(
+      main,
+      "import { scss } from '@pre.style/core';\nexport const v = scss`@include w('abc');`;\n",
+    );
     // Uses `sass:string` without loading it, as if the `@use` were forgotten.
-    writeFileSync(file, '$brand: rebeccapurple;\n@mixin w($s) { width: #{string.length($s)}ch; }\n');
+    writeFileSync(
+      file,
+      '$brand: rebeccapurple;\n@mixin w($s) { width: #{string.length($s)}ch; }\n',
+    );
     const server = await createServer({
       ...config('prepend', { lightningcss: { minify: true } }),
       server: { middlewareMode: true, ws: false },
