@@ -688,6 +688,50 @@ describe('dev', () => {
     }
   });
 
+  test('fixing a prepended file updates a module whose first compile failed on it', async () => {
+    const file = `${fixture('prepend')}/vars.scss`;
+    const main = `${fixture('prepend')}/src/main.ts`;
+    const original = readFileSync(file, 'utf8');
+    const originalMain = readFileSync(main, 'utf8');
+    writeFileSync(
+      main,
+      "import { scss } from '@pre.style/core';\nexport const v = scss`@include w('abc');`;\n",
+    );
+    // Uses `sass:string` without loading it, as if the `@use` were forgotten.
+    writeFileSync(
+      file,
+      '$brand: rebeccapurple;\n@mixin w($s) { width: #{string.length($s)}ch; }\n',
+    );
+    const server = await createServer({
+      ...config('prepend', { lightningcss: { minify: true } }),
+      server: { middlewareMode: true, ws: false },
+    });
+    try {
+      const client = server.environments.client;
+      const plugin = (server.config.plugins as Plugin[]).find((p) => p.name === 'pre.style')!;
+      const hotUpdate = plugin.hotUpdate as (
+        this: unknown,
+        options: { file: string; modules: unknown[] },
+      ) => EnvironmentModuleNode[] | undefined;
+      await client.transformRequest('/src/main.ts').then(
+        () => assert.fail('expected the block to fail to compile'),
+        (error: Error) => assert.match(error.message, /no module with namespace "string"/),
+      );
+
+      writeFileSync(file, `@use 'sass:string';\n${readFileSync(file, 'utf8')}`);
+      await client.pluginContainer.watchChange(file, { event: 'update' });
+      const affected = hotUpdate.call({ environment: client }, { file, modules: [] });
+      assert.deepEqual(
+        affected?.map((module) => module.id),
+        [main],
+      );
+    } finally {
+      writeFileSync(file, original);
+      writeFileSync(main, originalMain);
+      await server.close();
+    }
+  });
+
   test('changing the pre.style field warns that the dev server needs a restart', async () => {
     const logged: string[] = [];
     const logger = createLogger('silent');
