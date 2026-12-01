@@ -60,7 +60,7 @@ const badge = css`
 `;
 
 // What screen readers hear and the copy button copies, whatever the width.
-const installCommand = 'npm install --save-dev @pre.style/vite lightningcss';
+const installCommand = 'npm install --save-dev @pre.style/vite';
 
 // The install command grows with the space it has. Its full-width wrapper is
 // the container (the code box itself shrinks to its text), and shares the
@@ -187,7 +187,7 @@ const link = css`
           <span aria-hidden="true">
             npm <span class={flagShort}>i -D</span>
             <span class={flagMedium}>install -D</span>
-            <span class={flagLong}>install --save-dev</span> @pre.style/vite lightningcss
+            <span class={flagLong}>install --save-dev</span> @pre.style/vite
           </span>
           <span class:list={[visuallyHidden, srCommand]}>{installCommand}</span>
         </code>

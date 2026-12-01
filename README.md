@@ -61,7 +61,7 @@ pre.style works with [Vite](https://vite.dev/). It needs Node 24 or later and Vi
 
 ```sh
 npm install @pre.style/core
-npm install --save-dev @pre.style/vite lightningcss
+npm install --save-dev @pre.style/vite
 ```
 
 To write SCSS blocks, also install Sass:
