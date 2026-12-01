@@ -310,6 +310,9 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
         if (expression !== undefined && ASTRO.test(id))
           throw new FindError(ASTRO_MESSAGE, expression.line, expression.column);
         const b = block(found, file);
+        // Watched before compiling, so fixing a prepended file a block failed
+        // on updates the module.
+        track(context, compiler.prependedTo(file, b.lang), id);
         classes.set(found, compiler.classString(b));
         const blockVariables = compiler.variables(b);
         if (blockVariables.length > 0) variables.set(found, blockVariables);
@@ -692,6 +695,8 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
         if (server !== undefined) sheetFiles.add(file);
         const revision = compiler.revision;
         let compiled: CompiledStylesheet;
+        // Watched before compiling, as for blocks (see `rewrite`).
+        track(this, [file, ...compiler.prependedTo(file, sheetLang(file))], id);
         try {
           compiled = await compileSheet(file);
         } catch (error) {

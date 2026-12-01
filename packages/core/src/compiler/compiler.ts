@@ -361,6 +361,13 @@ export class Compiler {
     return [...new Set(dependencies)];
   }
 
+  // The files prepended to blocks and stylesheet files in `file`, in `lang`.
+  // Known without compiling, so a dev server can watch them for a block that
+  // fails to compile, which `dependencies` can't give.
+  prependedTo(file: string, lang: Lang): string[] {
+    return [...this.#library(file).prependFiles[lang]];
+  }
+
   // The classes a stylesheet file exports, without compiling or keeping
   // anything, for tools that only need the names (such as the TypeScript
   // content mapper).
