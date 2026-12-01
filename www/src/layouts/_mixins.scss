@@ -41,6 +41,9 @@
   container-type: inline-size;
 
   @supports (height: calc-size(auto, size)) {
+    $reticle-size: 25px;
+    $line-color: var(--border);
+
     anchor-name: $anchorName;
     anchor-scope: $anchorName;
 
@@ -51,20 +54,19 @@
       // pixels. A mask can't paint outside its box, so the box grows by one
       // reticle (half per side) to center each reticle on the original corner,
       // and + 2 * $border in height moves them out vertically by $border.
-      $size: 25px;
       $reticle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 25' fill='none' stroke='black'%3E%3Ccircle cx='12.5' cy='12.5' r='7'/%3E%3Cpath d='M12.5 0v25M0 12.5h25'/%3E%3C/svg%3E");
 
-      background-color: var(--border);
+      background-color: $line-color;
       content: '';
-      height: calc(anchor-size(block, 100%) + var(--gap) + #{$size} + 2 * #{$border});
+      height: calc(anchor-size(block, 100%) + var(--gap) + #{$reticle-size} + 2 * #{$border});
       mask:
-        $reticle top left / $size no-repeat,
-        $reticle bottom right / $size no-repeat;
+        $reticle top left / $reticle-size no-repeat,
+        $reticle bottom right / $reticle-size no-repeat;
       pointer-events: none;
       position: absolute;
       position-anchor: $anchorName;
       position-area: center center;
-      width: calc(anchor-size(inline, 100%) + #{$size});
+      width: calc(anchor-size(inline, 100%) + #{$reticle-size});
       z-index: -1;
     }
 
@@ -73,10 +75,12 @@
       // edges: border-image's edge slices fill an outset area as wide as the
       // anchor (nothing is drawn under the text without `fill`), then
       // clip-path trims each side back to the anchor's edge. Percentages in
-      // inset() are relative to the label, so 50% - W/2 is exactly that edge.
+      // inset() are relative to the label, so 50% - W/2 is exactly that edge;
+      // the left end then stops 1.5 reticles short of it, clear of the
+      // top-left reticle.
       $line: linear-gradient(
         transparent calc(50% - 0.5px),
-        var(--border) 0 calc(50% + 0.5px),
+        $line-color 0 calc(50% + 0.5px),
         transparent 0
       );
 
@@ -84,7 +88,9 @@
       --px: calc(var(--anchor-w) / 1px);
 
       border-image: $line 0 1 / 0 var(--anchor-w) / 0 var(--anchor-w);
-      clip-path: inset(0 calc(50% - var(--anchor-w) / 2));
+      clip-path: inset(
+        0 calc(50% - var(--anchor-w) / 2) 0 calc(50% - var(--anchor-w) / 2 + #{$reticle-size})
+      );
       color: var(--text-faint);
       content: if(sass($content): $content; else: counter(px) 'px');
       counter-reset: px var(--px);
@@ -97,7 +103,6 @@
       position: absolute;
       position-anchor: $anchorName;
       position-area: top center;
-      position-try-fallbacks: flip-block;
       white-space: nowrap;
       z-index: -1;
     }
