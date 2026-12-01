@@ -1,5 +1,4 @@
 @use 'sass:math';
-@use 'sass:string';
 
 // Snap a box dimension to the vertical grid (multiples of --gap).
 // $size: null  → snap the element's intrinsic size (calc-size(auto, …))
@@ -27,9 +26,23 @@
   }
 }
 
-@mixin anchor-grid-content($anchorName, $content) {
+// Label the anchor with a line across its top edge. With no $content, the
+// label is the anchor's border-box width in px.
+// $padding, $border: the anchor's inline padding and border width per side.
+//   Container units only expose the content box, so these must match the
+//   anchor's styles for the line to reach its edges and the width to be right.
+//   Pass lengths (0px, not 0): a unitless 0 makes the calc() invalid.
+@mixin anchor-grid-content(
+  $anchorName: --anchor-grid,
+  $content: null,
+  $padding: var(--gap),
+  $border: 1px
+) {
+  container-type: inline-size;
+
   @supports (height: calc-size(auto, size)) {
     anchor-name: $anchorName;
+    anchor-scope: $anchorName;
 
     &::before {
       content: '';
@@ -40,31 +53,36 @@
     }
 
     &::after {
-      // Monospace, so the label is exactly (character count)ch wide; the line
-      // is two background segments either side of that width plus the gap.
+      // The label shrinks to its text and the line is drawn outward from its
+      // edges: border-image's edge slices fill an outset area as wide as the
+      // anchor (nothing is drawn under the text without `fill`), then
+      // clip-path trims each side back to the anchor's edge. Percentages in
+      // inset() are relative to the label, so 50% - W/2 is exactly that edge.
       $line: linear-gradient(
         transparent calc(50% - 0.5px),
-        currentcolor 0 calc(50% + 0.5px),
+        var(--border) 0 calc(50% + 0.5px),
         transparent 0
       );
-      $segment: calc((100% - #{string.length($content)}ch) / 2 - 1em) 100%;
 
-      background:
-        $line left / $segment no-repeat,
-        $line right / $segment no-repeat;
+      --anchor-w: calc(100cqi + 2 * (#{$padding} + #{$border}));
+      --px: calc(var(--anchor-w) / 1px);
+
+      border-image: $line 0 1 / 0 var(--anchor-w) / 0 var(--anchor-w);
+      clip-path: inset(0 calc(50% - var(--anchor-w) / 2));
       color: var(--text-faint);
-      content: $content;
+      content: if(sass($content): $content; else: counter(px) 'px');
+      counter-reset: px var(--px);
       font-family: var(--font-plex-mono);
       font-size: var(--step--1);
       line-height: var(--gap);
+      opacity: 0.85;
+      padding-inline: 1em;
       pointer-events: none;
       position: absolute;
       position-anchor: $anchorName;
       position-area: top center;
       position-try-fallbacks: flip-block;
-      text-align: center;
       white-space: nowrap;
-      width: anchor-size(inline, 100%);
       z-index: -1;
     }
   }
