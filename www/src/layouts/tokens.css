@@ -128,8 +128,11 @@
    the element that uses it: the OS preference by default, or data-theme to
    force one, on the root or any subtree. */
   --bg: light-dark(oklch(97.5% 0.02 85deg), oklch(21.5% 0.022 55deg));
+  --bg-glow: light-dark(oklch(95% 0.032 80deg), oklch(26% 0.03 57deg));
   --bg-grid: light-dark(oklch(90% 0.03 80deg / 55%), oklch(32% 0.03 55deg / 55%));
   --surface: light-dark(oklch(99.2% 0.008 85deg), oklch(25.5% 0.026 55deg));
+  --surface-glow: light-dark(oklch(97% 0.02 82deg), oklch(28.5% 0.034 58deg));
+  --surface-edge: light-dark(oklch(99.2% 0.008 85deg), oklch(22.5% 0.024 55deg));
   --surface-2: light-dark(oklch(95.5% 0.022 82deg), oklch(28.5% 0.028 55deg));
   --border: light-dark(oklch(80% 0.04 70deg), oklch(42% 0.04 55deg));
   --border-strong: light-dark(oklch(30% 0.05 45deg), oklch(93% 0.02 80deg));

@@ -24,10 +24,14 @@ const body = scss`
 
   --bg-grid-gap: 1.5rem;
 
-  background-image:    
+  // The body's background is painted on the canvas but sized to the root, which
+  // is one viewport tall. Fixing the glow keeps it from tiling on longer pages.
+  background-attachment: scroll, scroll, fixed;
+  background-image:
     repeating-linear-gradient(to bottom, $grid-stops),
-    repeating-linear-gradient(to right, $grid-stops);
-  background-position: top, left;
+    repeating-linear-gradient(to right, $grid-stops),
+    radial-gradient(circle, var(--bg-glow), var(--bg));
+  background-position: top, left, center;
   display: flex;
   flex-direction: column;
   font-family: var(--font-dm);
