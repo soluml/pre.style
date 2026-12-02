@@ -38,12 +38,9 @@ const SOURCE_WIDTH = Math.max(
 
 const { width = DEFAULT_WIDTH, style, ...props } = Astro.props;
 
-// Size from the source image's intrinsic aspect ratio (read from logo.png metadata at build time).
-const w = Number(width);
-const size = {
-  width: `${w}px`,
-  height: `${Math.round(((w * logo.height) / logo.width) * 100) / 100}px`,
-};
+// The images are generated at SOURCE_WIDTH, so set the displayed width here. The
+// height follows from the aspect ratio, even when the logo shrinks to fit.
+const size = { width: `${width}px`, height: 'auto' };
 ---
 
 <Picture

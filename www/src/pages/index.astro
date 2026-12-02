@@ -1,6 +1,7 @@
 ---
 import { css, scss } from '@pre.style/core';
 import Layout from '../layouts/Layout.astro';
+import Logo from '../components/logo/index.astro';
 import Name from '../components/name.astro';
 
 const hero = scss`
@@ -16,12 +17,41 @@ const hero = scss`
   background-image: radial-gradient(circle, var(--surface-glow), var(--surface-edge));
   border: 1px solid var(--border-strong);
   border-radius: 1rem;
-  corner-shape: squircle;
+  corner-shape: squircle;  
   margin: auto;
   max-width: 41rem;
   padding: var(--gap);
   text-align: center;
   width: 100%;
+`;
+
+// The logo's pretzel, sized from the card and peeking over its top edge. It sits
+// behind the card (in front of the measuring line), so sliding up reveals it.
+const peek = css`
+  display: none;
+
+  @supports (height: calc-size(auto, size)) {
+    animation: peek 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) 0.5s backwards;
+    display: block;
+    margin: 0;
+    position: absolute;
+    position-anchor: --anchor-grid;
+    right: anchor(95%);
+    top: anchor(top);
+    translate: 0 -54%;
+    width: calc(anchor-size(width) * 0.28);
+    z-index: -1;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  @keyframes peek {
+    from {
+      translate: 0;
+    }
+  }
 `;
 
 const visuallyHidden = css`
@@ -246,6 +276,7 @@ const link = css`
         npm
       </a>
     </p>
+    <Logo alt="" pictureAttributes={{ class: peek }} width={184} />
   </div>
 </Layout>
 
