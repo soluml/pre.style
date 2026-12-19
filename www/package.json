@@ -13,14 +13,14 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@pre.style/core": "3.1.0-alpha.11",
+    "@pre.style/core": "3.1.0-alpha.12",
     "astro": "^7.4.12"
   },
   "devDependencies": {
     "@astrojs/compiler-rs": "^0.6.0",
     "@iconify-json/icomoon-free": "^1.2.1",
-    "@pre.style/stylelint": "3.1.0-alpha.4",
-    "@pre.style/vite": "3.1.0-alpha.15",
+    "@pre.style/stylelint": "3.1.0-alpha.5",
+    "@pre.style/vite": "3.1.0-alpha.16",
     "browserslist-config-baseline": "^0.5.0",
     "lightningcss": "^1.33.0",
     "oxfmt": "^0.83.0",
@@ -38,7 +38,7 @@
     "typescript": "^7.1.2",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-icons": "^24.0.0",
-    "vite": "^8.3.5"
+    "vite": "^8.4.4"
   },
   "overrides": {
     "svgo": {
