@@ -35,7 +35,7 @@ describe('preStyle()', () => {
       'src/bad.tsx:22:30 pre-style/compile',
       'src/bad.tsx:3:20 pre-style/compile',
       'src/bad.tsx:6:11 pre-style/compile',
-      'src/card.css:1:1 pre-style/compile',
+      'src/card.pre.css:1:1 pre-style/compile',
       'src/only-misused.ts:3:20 pre-style/compile',
       'src/page.astro:4:20 pre-style/compile',
     ]);

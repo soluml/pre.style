@@ -1,5 +1,5 @@
 import { css, scss } from '@pre.style/core';
-import { card } from './card.css' with { type: 'pre.style' };
+import { card } from './card.pre.css';
 
 export const fancy = scss`
   @include fancy;

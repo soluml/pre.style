@@ -386,11 +386,11 @@ describe('composes', () => {
       dependencies,
       css: output,
     } = await compileSheet(
-      `.button { composes: base from './base.css'; composes: icon-btn from global; color: blue; }`,
-      { files: { 'base.css': '.base { margin-top: 0; color: red; } :root { --unused: 1; }' } },
+      `.button { composes: base from './base.pre.css'; composes: icon-btn from global; color: blue; }`,
+      { files: { 'base.pre.css': '.base { margin-top: 0; color: red; } :root { --unused: 1; }' } },
     );
     assert.deepEqual(exports, { button: 'B A icon-btn' });
-    assert.deepEqual(dependencies, ['base.css']);
+    assert.deepEqual(dependencies, ['base.pre.css']);
     // The composed file's rules are written too.
     assert.match(output, /:root\{--unused:1\}/);
   });
@@ -406,10 +406,10 @@ describe('composes', () => {
   });
 
   test('blocks compose classes from stylesheet files', async () => {
-    const root = project({ 'base.css': '.base { color: red; padding-top: 1rem; }' });
+    const root = project({ 'base.pre.css': '.base { color: red; padding-top: 1rem; }' });
     const compiler = await createCompiler({ root, lightningcss: { minify: true } });
     const block = {
-      code: 'composes: base from "./base.css"; composes: extra from global; color: blue;',
+      code: 'composes: base from "./base.pre.css"; composes: extra from global; color: blue;',
       lang: 'css' as const,
       file: join(root, 'main.ts'),
       line: 1,
@@ -418,7 +418,7 @@ describe('composes', () => {
     compiler.scan(block);
     compiler.assignNames();
     assert.equal(compiler.classString(block), 'B A extra');
-    assert.deepEqual(compiler.dependencies(block), [join(root, 'base.css')]);
+    assert.deepEqual(compiler.dependencies(block), [join(root, 'base.pre.css')]);
     assert.equal(
       format(compiler.css().code),
       css`
@@ -430,10 +430,10 @@ describe('composes', () => {
   });
 
   test('scss blocks compose too', async () => {
-    const root = project({ 'base.scss': '.base { color: red; }' });
+    const root = project({ 'base.pre.scss': '.base { color: red; }' });
     const compiler = await createCompiler({ root, lightningcss: { minify: true } });
     const block = {
-      code: 'composes: base from "./base.scss"; margin-top: 0;',
+      code: 'composes: base from "./base.pre.scss"; margin-top: 0;',
       lang: 'scss' as const,
       file: join(root, 'main.ts'),
     };
@@ -460,7 +460,13 @@ describe('composes', () => {
       /`composes` cycle: .*styles\.css \.a -> .*styles\.css \.b -> .*styles\.css \.a/,
     );
     await fails(`.a { composes: missing; }`, /has no class `missing` to compose/);
-    await fails(`.a { composes: x from './nope.css'; }`, /Can't read .*nope\.css/);
+    await fails(`.a { composes: x from './nope.pre.css'; }`, /Can't read .*nope\.pre\.css/);
+    // Only stylesheet files, named `.pre.css` or `.pre.scss`, can be composed
+    // from, so plain CSS is never compiled as one.
+    await fails(
+      `.a { composes: x from './plain.css'; }`,
+      /`composes … from "\.\/plain\.css"` must name a stylesheet file/,
+    );
     await fails(`.a { composes: b from; }`, /Invalid `composes`/);
   });
 

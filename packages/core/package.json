@@ -101,6 +101,10 @@
       "exec": [
         "node",
         "dist/compiler/mapper.js"
+      ],
+      "extensions": [
+        ".pre.css",
+        ".pre.scss"
       ]
     }
   },

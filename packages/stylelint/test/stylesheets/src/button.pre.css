@@ -1,5 +1,5 @@
 .button {
-  composes: chip from './chip.css';
+  composes: chip from './chip.pre.css';
   color: red;
 }
 

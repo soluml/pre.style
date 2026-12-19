@@ -19,3 +19,4 @@ export type { PackageConfig } from './config.ts';
 export { configFiles, findLibraries } from './libraries.ts';
 export type { LibraryConfig, ResolvedLibrary } from './libraries.ts';
 export { isIdentifier } from './stylesheet.ts';
+export { isSheetFile, SHEET_EXTENSIONS } from '../sheet-files.ts';

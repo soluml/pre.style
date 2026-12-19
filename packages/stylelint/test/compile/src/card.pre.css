@@ -1,0 +1,4 @@
+.card {
+  composes: missing from './chip.pre.css';
+  color: red;
+}

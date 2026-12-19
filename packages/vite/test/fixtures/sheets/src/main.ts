@@ -1,14 +1,9 @@
 import { cn, css } from '@pre.style/core';
-import {
-  button,
-  card,
-  title,
-  'primary-button' as primary,
-} from './button.css' with { type: 'pre.style' };
-import * as theme from './theme.scss' with { type: 'pre.style' };
+import { button, card, title, 'primary-button' as primary } from './button.pre.css';
+import * as theme from './theme.pre.scss';
 
 const composed = css`
-  composes: surface from './theme.scss';
+  composes: surface from './theme.pre.scss';
   padding-top: 0;
 `;
 

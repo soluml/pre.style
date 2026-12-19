@@ -7,7 +7,7 @@
     "dev": "NODE_OPTIONS=--conditions=pre.style-source astro dev",
     "build": "NODE_OPTIONS=--conditions=pre.style-source astro build",
     "start": "NODE_OPTIONS=--conditions=pre.style-source node ./dist/server/entry.mjs",
-    "typecheck": "astro sync && tsc"
+    "typecheck": "astro sync && tsc --runExternalCode"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.13",

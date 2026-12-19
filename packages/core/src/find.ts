@@ -1,5 +1,8 @@
 import { parseSync } from 'oxc-parser';
 import type { Lang } from './compiler/block.ts';
+import { isSheetFile } from './sheet-files.ts';
+
+export { isSheetFile, SHEET_EXTENSIONS } from './sheet-files.ts';
 
 export interface FoundBlock {
   // The whole block, `` css`…` ``, in the source.
@@ -31,11 +34,11 @@ export interface FoundImport {
   }[];
 }
 
-// An import of a stylesheet file with `with { type: 'pre.style' }`, or a
-// re-export or dynamic import of one.
+// An import of a stylesheet file (`./button.pre.css`), or a re-export or
+// dynamic import of one.
 export interface SheetImport {
-  // The specifier and its attributes, which are replaced with a specifier
-  // the plugin resolves.
+  // The specifier's string literal, which the plugin replaces with one it
+  // resolves.
   start: number;
   end: number;
   specifier: string;
@@ -106,18 +109,9 @@ const ASTRO_CLASS_ATTRIBUTES = new Set(['className', 'class', 'class:list']);
 const stringValue = (node: Node | undefined) =>
   node?.type === 'Literal' && typeof node.value === 'string' ? (node.value as string) : null;
 
-type Attribute = { key: { name?: string; value?: string }; value: { value: unknown } };
-
-// Whether import attributes are `{ type: 'pre.style' }`.
-const isSheet = (attributes: Attribute[] | undefined) =>
-  attributes?.length === 1 &&
-  (attributes[0].key.name ?? attributes[0].key.value) === 'type' &&
-  attributes[0].value.value === 'pre.style';
-
 // Text that marks a stylesheet import, for files that aren't parsed,
-// including imports without bindings (`import './reset.css' with …`).
-export const SHEET_IMPORT =
-  /\b(?:from|import)\s*(['"])([^'"]+)\1\s*with\s*\{\s*type\s*:\s*(['"])pre\.style\3\s*,?\s*\}/g;
+// including imports without bindings (`import './reset.pre.css'`).
+export const SHEET_IMPORT = /\b(?:from|import)\s*(['"])([^'"?]+\.pre\.s?css)\1/g;
 
 // Converts offsets to lines and columns, from 1.
 function locator(code: string) {
@@ -287,27 +281,24 @@ export function findInScript(
 
   const imports: FoundImport[] = [];
   const sheets: SheetImport[] = [];
-  // The specifier and attributes of a static import or re-export.
-  const sheetImport = (statement: Node): SheetImport => {
-    const last = (statement.attributes as Node[]).at(-1)!;
-    return {
-      start: statement.source.start,
-      end: code.indexOf('}', last.end) + 1,
-      specifier: statement.source.value,
-      locals: new Map(),
-    };
-  };
+  // The specifier of a static import or re-export.
+  const sheetImport = (statement: Node): SheetImport => ({
+    start: statement.source.start,
+    end: statement.source.end,
+    specifier: statement.source.value,
+    locals: new Map(),
+  });
   const locals = new Map<string, string>();
   for (const statement of program.body as Node[]) {
     if (
       (statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportAllDeclaration') &&
       statement.source &&
-      isSheet(statement.attributes)
+      isSheetFile(statement.source.value)
     ) {
       sheets.push(sheetImport(statement));
       continue;
     }
-    if (statement.type === 'ImportDeclaration' && isSheet(statement.attributes)) {
+    if (statement.type === 'ImportDeclaration' && isSheetFile(statement.source.value)) {
       const sheet = sheetImport(statement);
       if (statement.importKind !== 'type') {
         for (const specifier of statement.specifiers as Node[]) {
@@ -421,23 +412,14 @@ export function findInScript(
       }
     }
     if (FUNCTIONS.has(node.type)) functions.push(node);
-    // `import('./file.css', { with: { type: 'pre.style' } })`.
+    // `import('./file.pre.css')`.
     if (node.type === 'ImportExpression') {
-      const options = node.options as Node | null;
-      const attributes = options?.properties?.find(
-        (p: Node) => p.type === 'Property' && (p.key.name ?? p.key.value) === 'with',
-      )?.value;
-      const typed = attributes?.properties?.map((p: Node) => ({ key: p.key, value: p.value }));
-      if (
-        node.source.type === 'Literal' &&
-        typeof node.source.value === 'string' &&
-        attributes?.type === 'ObjectExpression' &&
-        isSheet(typed)
-      )
+      const specifier = stringValue(node.source);
+      if (specifier !== null && isSheetFile(specifier))
         sheets.push({
           start: node.source.start,
-          end: options!.end,
-          specifier: node.source.value,
+          end: node.source.end,
+          specifier,
           locals: new Map(),
         });
       return;

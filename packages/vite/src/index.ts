@@ -31,6 +31,7 @@ import {
   findInComponent,
   findInHtml,
   findInScript,
+  isSheetFile,
   locateIn,
   SHEET_IMPORT,
 } from '@pre.style/core/find';
@@ -92,6 +93,9 @@ const MOVED_OPTIONS = ['include', 'exclude', 'prependFiles', 'libraries', 'quirk
 // Stylesheet imports are rewritten to this query, which the plugin resolves
 // to a module ID that Vite's CSS plugins don't match.
 const SHEET_QUERY = '?pre.style';
+// Whether code might use pre.style: import from `@pre.style/core`, or import
+// a stylesheet file (`./button.pre.css`).
+const mayUse = (code: string) => code.includes('pre.style') || code.includes('.pre.');
 const SHEET_PREFIX = '\0pre.style-sheet:';
 const SHEET_SUFFIX = '.js';
 const sheetLang = (file: string): Lang => (file.endsWith('.scss') ? 'scss' : 'css');
@@ -214,7 +218,7 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
   // For each file a module's class strings depend on (through `composes`
   // or Sass loads), the IDs of those modules, so dev updates them.
   const dependents = new Map<string, Set<string>>();
-  // Stylesheet files imported with `type: 'pre.style'`, which dev serves as
+  // Stylesheet files (`.pre.css` and `.pre.scss`), which dev serves as
   // empty CSS if they're asked for as plain stylesheets (see `load`).
   const sheetFiles = new Set<string>();
   const track = (context: { addWatchFile(file: string): void }, files: string[], id: string) => {
@@ -409,8 +413,8 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
       }
       for (const statement of analysis.imports)
         s.overwrite(statement.start, statement.end, rewriteImport(statement));
-      // The attributes are removed (browsers reject unknown types), and the
-      // query marks the import for `resolveId`.
+      // The query marks the import for `resolveId`, which also takes stylesheet
+      // imports from files this plugin doesn't transform.
       for (const sheet of analysis.sheets)
         s.overwrite(sheet.start, sheet.end, JSON.stringify(sheet.specifier + SHEET_QUERY));
       // In dev, each class attribute says where it's written, so the DevTools
@@ -677,10 +681,9 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
     async resolveId(id, importer) {
       if (id === CN_ID) return RESOLVED_CN_ID;
       if (id === CSS_ID) return RESOLVED_CSS_ID;
-      if (id.endsWith(SHEET_QUERY)) {
-        const resolved = await this.resolve(id.slice(0, -SHEET_QUERY.length), importer, {
-          skipSelf: true,
-        });
+      const specifier = id.endsWith(SHEET_QUERY) ? id.slice(0, -SHEET_QUERY.length) : id;
+      if (isSheetFile(specifier)) {
+        const resolved = await this.resolve(specifier, importer, { skipSelf: true });
         if (resolved === null) return null;
         return `${SHEET_PREFIX}${cleanId(resolved.id)}${SHEET_SUFFIX}`;
       }
@@ -742,7 +745,7 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
       if (
         !SCRIPT.test(file) ||
         (file.includes('/node_modules/') && !inLibrary(file)) ||
-        !code.includes('pre.style')
+        !mayUse(code)
       )
         return;
       return rewrite(this, code, id, file);
@@ -836,7 +839,7 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
         !(ASTRO.test(id) || ASTRO_SCRIPT.test(id)) ||
         !isAbsolute(file) ||
         (file.includes('/node_modules/') && !inLibrary(file)) ||
-        !code.includes('pre.style')
+        !mayUse(code)
       )
         return;
       return rewrite(this, code, id, file, await readFile(file, 'utf8'));

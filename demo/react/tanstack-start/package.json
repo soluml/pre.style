@@ -7,7 +7,7 @@
     "dev": "NODE_OPTIONS=--conditions=pre.style-source vite dev",
     "build": "NODE_OPTIONS=--conditions=pre.style-source vite build",
     "start": "NODE_OPTIONS=--conditions=pre.style-source vite preview",
-    "typecheck": "tsr generate && tsc"
+    "typecheck": "tsr generate && tsc --runExternalCode"
   },
   "dependencies": {
     "@pre.style/core": "3.1.0-alpha.12",

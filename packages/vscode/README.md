@@ -37,10 +37,10 @@ The `pre.style` field in `package.json` is validated, with completion and descri
 
 ### TypeScript setup
 
-Run **pre.style: Set Up TypeScript Types** from the Command Palette to type stylesheet imports (`import { button } from './button.css' with { type: 'pre.style' }`) in every TypeScript project that uses pre.style:
+Run **pre.style: Set Up TypeScript Types** from the Command Palette to type stylesheet imports (`import { button } from './button.pre.css'`) in every TypeScript project that uses pre.style:
 
-- **TypeScript 7.1 and later:** adds pre.style's content mapper to `tsconfig.json`, keeping its comments and formatting. It then offers to remove `declare module "*.css"` and `"*.scss"` declarations, which TypeScript would prefer over the mapper.
-- **Earlier versions:** adds a `stylesheets.d.ts` declaration, which types namespace imports (`import * as styles from './button.css' with { type: 'pre.style' }`).
+- **TypeScript 7.1 and later:** adds pre.style's content mapper to `tsconfig.json`, keeping its comments and formatting.
+- **Earlier versions:** adds a `stylesheets.d.ts` declaration, which types namespace imports (`import * as styles from './button.pre.css'`).
 
 When you open a file that imports a stylesheet in a project that isn't set up, the extension offers to set it up.
 

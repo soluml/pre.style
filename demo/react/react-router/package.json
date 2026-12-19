@@ -7,7 +7,7 @@
     "dev": "NODE_OPTIONS=--conditions=pre.style-source react-router dev",
     "build": "NODE_OPTIONS=--conditions=pre.style-source react-router build",
     "start": "NODE_OPTIONS=--conditions=pre.style-source react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc"
+    "typecheck": "react-router typegen && tsc --runExternalCode"
   },
   "dependencies": {
     "@pre.style/core": "3.1.0-alpha.12",

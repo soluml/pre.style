@@ -1,14 +1,15 @@
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser';
 
 export const MAPPER_PACKAGE = '@pre.style/core';
-export const MAPPER_ENTRY = { package: MAPPER_PACKAGE, extensions: ['.css', '.scss'] };
+// Its extensions, `.pre.css` and `.pre.scss`, come from the package's manifest.
+export const MAPPER_ENTRY = { package: MAPPER_PACKAGE };
 
 /** The declaration the README gives for TypeScript before 7.1. */
-export const WILDCARD_DECLARATION = `declare module "*.css" {
+export const WILDCARD_DECLARATION = `declare module "*.pre.css" {
   const classes: { readonly [name: string]: string };
   export = classes;
 }
-declare module "*.scss" {
+declare module "*.pre.scss" {
   const classes: { readonly [name: string]: string };
   export = classes;
 }
@@ -59,36 +60,9 @@ export function addContentMapper(tsconfig: string): string {
   return applyEdits(tsconfig, edits);
 }
 
-const WILDCARD = /declare\s+module\s+(["'])\*\.s?css\1\s*\{/g;
+const WILDCARD = /declare\s+module\s+(["'])\*\.pre\.s?css\1\s*\{/;
 
+/** Whether the text declares `"*.pre.css"` or `"*.pre.scss"` modules. */
 export function hasWildcardDeclaration(text: string): boolean {
-  return new RegExp(WILDCARD).test(text);
-}
-
-/**
- * The text with its `declare module "*.css"` and `"*.scss"` declarations
- * removed, or `null` if only comments and whitespace would be left.
- */
-export function removeWildcardDeclarations(text: string): string | null {
-  let out = '';
-  let from = 0;
-  const wildcard = new RegExp(WILDCARD);
-  for (let m = wildcard.exec(text); m; m = wildcard.exec(text)) {
-    // Declarations hold no strings or comments with braces, so counting is enough.
-    let depth = 0;
-    let end = m.index + m[0].length - 1;
-    for (; end < text.length; end++) {
-      if (text[end] === '{') depth++;
-      else if (text[end] === '}' && --depth === 0) break;
-    }
-    out += text.slice(from, m.index);
-    from = end + 1;
-    // Drop the rest of the line, if it's empty.
-    const eol = /^[ \t]*\r?\n/.exec(text.slice(from));
-    if (eol) from += eol[0].length;
-    wildcard.lastIndex = from;
-  }
-  out += text.slice(from);
-  const code = out.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').trim();
-  return code ? out : null;
+  return WILDCARD.test(text);
 }

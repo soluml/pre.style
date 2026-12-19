@@ -10,7 +10,7 @@
     "./styles/_tokens.scss": "./src/styles/_tokens.scss"
   },
   "scripts": {
-    "typecheck": "tsc"
+    "typecheck": "tsc --runExternalCode"
   },
   "devDependencies": {
     "@pre.style/core": "3.1.0-alpha.12",

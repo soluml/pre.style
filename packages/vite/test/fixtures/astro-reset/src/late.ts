@@ -1,3 +1,3 @@
-import { late } from './late.css' with { type: 'pre.style' };
+import { late } from './late.pre.css';
 
 export default late;

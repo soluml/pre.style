@@ -49,8 +49,8 @@ describe('pre-style/compile', () => {
   });
 
   test('pre.style stylesheets are compiled, and plain CSS is not', async () => {
-    assert.deepEqual(await lint('card.css'), [
-      `src/card.css:1:1 ${join(project, 'src/chip.css')} has no class \`missing\` to compose.`,
+    assert.deepEqual(await lint('card.pre.css'), [
+      `src/card.pre.css:1:1 ${join(project, 'src/chip.pre.css')} has no class \`missing\` to compose.`,
     ]);
     assert.deepEqual(await lint('global.css'), []);
   });
