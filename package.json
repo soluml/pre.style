@@ -36,12 +36,21 @@
     "www:build": "npm run build --prefix www"
   },
   "devDependencies": {
+    "@astrojs/compiler-rs": "^0.6.0",
     "@types/node": "^26.6.5",
-    "oxfmt": "^0.74.0",
+    "oxfmt": "^0.83.0",
     "oxlint": "^1.89.0",
     "stylelint": "^18.0.0",
     "stylelint-config-standard-scss": "^18.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.18"
+    },
+    "svgo": {
+      "css-what": "^8.1.0"
+    }
   },
   "engines": {
     "node": ">=24"

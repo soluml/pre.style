@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FindError, findInComponent, findInScript } from '../src/find.ts';
+import { FindError, findInComponent, findInScript, SHEET_IMPORT } from '../src/find.ts';
 
 // Whether each `cn` call is resolved at build time, by the label in its
 // last argument.
@@ -290,5 +290,52 @@ const b = css\`color: blue;\`;
       ],
     );
     assert.equal(analysis.blocks.length, 3);
+  });
+});
+
+describe('stylesheet imports', () => {
+  const sheets = (code: string) =>
+    findInScript('test.ts', code)!.sheets.map(({ start, end, specifier, locals }) => ({
+      text: code.slice(start, end),
+      specifier,
+      locals: Object.fromEntries(locals),
+    }));
+
+  test('are marked by a `.pre.css` or `.pre.scss` suffix', () => {
+    const code = `import { button, 'primary-button' as primary } from './button.pre.css';
+import * as card from './card.pre.scss';
+import './reset.pre.css';
+export { badge } from './badge.pre.css';
+export * from './all.pre.scss';
+const lazy = () => import('./lazy.pre.css');
+import plain from './plain.css';
+import modules from './theme.module.css';
+import inline from './inline.pre.css?inline';
+`;
+    assert.deepEqual(sheets(code), [
+      {
+        text: "'./button.pre.css'",
+        specifier: './button.pre.css',
+        locals: { button: 'button', primary: 'primary-button' },
+      },
+      { text: "'./card.pre.scss'", specifier: './card.pre.scss', locals: { card: '*' } },
+      { text: "'./reset.pre.css'", specifier: './reset.pre.css', locals: {} },
+      { text: "'./badge.pre.css'", specifier: './badge.pre.css', locals: {} },
+      { text: "'./all.pre.scss'", specifier: './all.pre.scss', locals: {} },
+      { text: "'./lazy.pre.css'", specifier: './lazy.pre.css', locals: {} },
+    ]);
+  });
+
+  test('are found in text that is not parsed', () => {
+    const code = `---
+import { button } from './button.pre.css';
+import "./reset.pre.scss";
+import plain from './plain.css';
+import inline from './inline.pre.css?inline';
+---`;
+    assert.deepEqual(
+      [...code.matchAll(SHEET_IMPORT)].map((match) => match[2]),
+      ['./button.pre.css', './reset.pre.scss'],
+    );
   });
 });

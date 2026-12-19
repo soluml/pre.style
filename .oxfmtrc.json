@@ -6,6 +6,7 @@
     "docs/",
     "**/*.md",
     "packages/stylelint/test/fixtures/",
+    "packages/*/test/**/*.astro",
     "www/auto-imports.d.ts"
   ]
 }

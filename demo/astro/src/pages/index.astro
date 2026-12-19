@@ -91,14 +91,12 @@ const FEATURES = [
   </p>
   <div class={grid}>
     <div class={cards}>
-      {
-        FEATURES.map(([heading, text]) => (
-          <article class={card} data-card>
-            <h2>{heading}</h2>
-            <p>{text}</p>
-          </article>
-        ))
-      }
+      {FEATURES.map(([heading, text]) => (
+        <article class={card} data-card>
+          <h2>{heading}</h2>
+          <p>{text}</p>
+        </article>
+      ))}
     </div>
   </div>
   <p

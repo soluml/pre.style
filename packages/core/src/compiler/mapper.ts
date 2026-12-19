@@ -1,13 +1,15 @@
 // The TypeScript content mapper (TypeScript 7.1 and later). `tsc` and the
 // editor run it as a separate process, through the `typescript.contentMapper`
-// field in package.json, and send it each `.css` and `.scss` file in the
+// field in package.json, and send it each `.pre.css` and `.pre.scss` file in the
 // program over JSON-RPC on stdio. It answers with a TypeScript view of the
 // file that declares one `string` export per class, so named imports from
 // stylesheet files are typed with their exact keys.
 //
 // Register it in tsconfig.json, and run `tsc --runExternalCode`:
 //
-//   "contentMappers": [{ "package": "@pre.style/core", "extensions": [".css", ".scss"] }]
+//   "contentMappers": [{ "package": "@pre.style/core" }]
+//
+// The extensions, `.pre.css` and `.pre.scss`, come from that field.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';

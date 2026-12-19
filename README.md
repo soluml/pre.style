@@ -102,7 +102,7 @@ export function Card({ children }) {
 
 In a build, the plugin writes `pre.style.css` to your output directory and links it from `index.html`. In dev, the CSS is served by Vite and updates as you edit.
 
-You can also write styles in `.css` and `.scss` files and import their classes, like CSS Modules. See [Stylesheet files](#stylesheet-files).
+You can also write styles in `.pre.css` and `.pre.scss` files and import their classes, like CSS Modules. See [Stylesheet files](#stylesheet-files).
 
 ### Frameworks without `index.html`
 
@@ -570,7 +570,7 @@ A block can build on classes from a [stylesheet file](#stylesheet-files), or on 
 
 ```js
 css`
-  composes: button from "./button.css";
+  composes: button from "./button.pre.css";
   composes: legacy-btn from global;
   color: white;
 `;
@@ -614,10 +614,10 @@ When every argument is a block or a string literal, the plugin resolves the call
 
 ## Stylesheet files
 
-Styles can also live in `.css` and `.scss` files, imported with the `pre.style` import attribute. Each class in the file is exported with its class string, like [CSS Modules](https://github.com/css-modules/css-modules):
+Styles can also live in stylesheet files, named `.pre.css` or `.pre.scss`. Each class in the file is exported with its class string, like [CSS Modules](https://github.com/css-modules/css-modules):
 
 ```css
-/* button.css */
+/* button.pre.css */
 .button {
   background-color: #0071ba;
   color: white;
@@ -637,12 +637,12 @@ Styles can also live in `.css` and `.scss` files, imported with the `pre.style` 
 import {
   button,
   "primary-button" as primaryButton,
-} from "./button.css" with { type: "pre.style" };
+} from "./button.pre.css";
 
 <button className={primaryButton}>Save</button>;
 ```
 
-`.css` files are compiled like `css` blocks, and `.scss` files like `scss` blocks, into the same atomic classes and the same CSS file. Each export is a plain string constant, so bundlers drop the ones you don't use. A class that isn't a valid identifier (`primary-button`) is exported by its string name, so import it with `as`. Only imports with `with { type: 'pre.style' }` are compiled this way; plain `import './global.css'` and `.module.css` imports work as usual. Your `tsconfig.json` needs `"module"` set to `"esnext"`, `"preserve"`, or a `"node*"` setting for TypeScript to allow the attribute.
+`.pre.css` files are compiled like `css` blocks, and `.pre.scss` files like `scss` blocks, into the same atomic classes and the same CSS file. Each export is a plain string constant, so bundlers drop the ones you don't use. A class that isn't a valid identifier (`primary-button`) is exported by its string name, so import it with `as`. Other CSS files are left to your bundler: plain `import './global.css'` and `.module.css` imports work as usual.
 
 How a file becomes classes:
 
@@ -704,7 +704,7 @@ Atomic classes are shared, so no single class in a class string identifies one e
   color: blue;
 }
 .wide {
-  composes: card from "./card.css";
+  composes: card from "./card.pre.css";
 }
 .legacy {
   composes: old-btn from global;
@@ -714,7 +714,7 @@ Atomic classes are shared, so no single class in a class string identifies one e
 > [!IMPORTANT]
 > **`composes` resolves conflicts, unlike CSS Modules.** CSS Modules only joins class names. pre.style resolves `composes` like `cn(composed, own)`: the class's own declarations replace the composed ones they conflict with, and those are dropped from the class string. Above, `primary` has `color: blue` and not `color: gray`. As in CSS Modules, `composes` must come before the rule's other declarations, can't be used in nested selectors or at-rules, and fails the build if classes compose each other in a cycle.
 
-Classes composed `from global` are added to the class string as they are. Composed classes keep their markers.
+`from` names another stylesheet file (`.pre.css` or `.pre.scss`), relative to the file. Classes composed `from global` are added to the class string as they are. Composed classes keep their markers.
 
 ### Using exports with `cn`
 
@@ -726,22 +726,20 @@ TypeScript 7.1 adds [content mappers](https://devblogs.microsoft.com/typescript/
 
 ```json
 {
-  "contentMappers": [
-    { "package": "@pre.style/core", "extensions": [".css", ".scss"] }
-  ]
+  "contentMappers": [{ "package": "@pre.style/core" }]
 }
 ```
 
-Content mappers run code from a package, so `tsc` needs the `--runExternalCode` flag, and editors need the workspace to be trusted. Mappers are chosen by file extension, so every `.css` and `.scss` file in the program gets pre.style's types, including ones imported without the attribute.
+It handles `.pre.css` and `.pre.scss` files, so other CSS imports keep their own types, such as Vite's for `.module.css`. Content mappers run code from a package, so `tsc` needs the `--runExternalCode` flag, and editors need the workspace to be trusted.
 
 Before TypeScript 7.1, add this declaration to your project instead (for example as `src/stylesheets.d.ts`):
 
 ```ts
-declare module "*.css" {
+declare module "*.pre.css" {
   const classes: { readonly [name: string]: string };
   export = classes;
 }
-declare module "*.scss" {
+declare module "*.pre.scss" {
   const classes: { readonly [name: string]: string };
   export = classes;
 }
@@ -750,12 +748,12 @@ declare module "*.scss" {
 TypeScript can't type named imports from it, so use a namespace import:
 
 ```ts
-import * as styles from "./button.css" with { type: "pre.style" };
+import * as styles from "./button.pre.css";
 
 styles.button;
 ```
 
-Namespace imports still let bundlers drop the classes you don't use. **Remove the declaration when you register the content mapper:** TypeScript prefers it over the mapper.
+Namespace imports still let bundlers drop the classes you don't use. Once you register the content mapper, you can remove the declaration.
 
 ## Sharing values with prepended files
 
@@ -1032,7 +1030,7 @@ preStyle({
 | Option          | Default                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lightningcss`  |                                  | [Lightning CSS options](https://lightningcss.dev/transforms.html), such as `minify`, `targets`, `drafts`, and `visitor`. A `visitor` runs before pre.style processes each block. `filename`, `code`, `sourceMap`, `projectRoot`, `inputSourceMap`, and `cssModules` are ignored.                                                                                                                                                                                             |
-| `sourceMap`     | `true` in dev, `false` in builds | Generate a source map for the CSS, mapping each class to the first block it appears in (a source map can only point to one place; the [DevTools extension](#tracing-classes-with-the-devtools-extension) lists them all). In dev, it's shown in the browser (the plugin turns on Vite's `css.devSourcemap`, unless you set it). In builds, it's written next to `output.file`. When you import `virtual:pre.style.css`, builds have no CSS source map, because Vite doesn't write them for bundled CSS.                                                                                                        |
+| `sourceMap`     | `true` in dev, `false` in builds | Generate a source map for the CSS, mapping each class to the first block it appears in (a source map can only point to one place; the [DevTools extension](#tracing-classes-with-the-devtools-extension) lists them all). In dev, it's shown in the browser (the plugin turns on Vite's `dev.sourcemap.css`, unless you set it). In builds, it's written next to `output.file`. When you import `virtual:pre.style.css`, builds have no CSS source map, because Vite doesn't write them for bundled CSS.                                                                                                        |
 | `sourceAttributes` | `true` in dev, except in test runs | In dev, mark each `className`/`class` attribute in JSX and Astro components with where it's written (as `data-pre-style-at` on elements and `data-pre-style-from` on components), so the [DevTools extension](#tracing-classes-with-the-devtools-extension) can link an element to the line that set its classes. Needs `sourceMap`. Off by default in Vite's `test` mode (as in Vitest), so rendered markup and snapshots don't change; set it to `true` to have them there too. Builds never have the attributes. |
 | `layer`         | `false`                          | Wrap the CSS in a [cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer): `false` for none, `""` for an unnamed layer, or the layer's name, such as `"pre.style"` or `"vendor.pre-style"`. `@import` and `@namespace` rules stay before the layer, since they can't be inside one. `@layer` rules from blocks become layers nested in it. Browsers without cascade layers (Chrome before 99, Safari before 15.4, Firefox before 97) ignore everything inside it. |
 | `quotes`        | `'double-quote'`                 | Quotes around the class string that replaces each block in JS: `'single-quote'`, `'double-quote'`, or `'backtick'`.                                                                                                                                                                                                                                                                                                                                                          |
@@ -1127,7 +1125,7 @@ pre.style's config sets no style rules of its own: the rules come from the confi
 - **Skips runtime values.** A declaration with `${…}` in its value isn't flagged for its value. The rest of the block is still checked.
 - **Knows your prepended files.** Custom properties, keyframes, and custom media from your `prependFiles` are known to rules such as `no-unknown-custom-properties`, with each library's own files for its blocks.
 - **Knows `composes`.** It isn't reported as an unknown property, and its value is checked.
-- **Reports build errors** with the `pre-style/compile` rule: invalid CSS, Sass errors (with your prepended variables and mixins defined), `${…}` where it can't go, `composes` mistakes, and `css` used other than as a tagged template. Stylesheet files are checked only if they're imported `with { type: 'pre.style' }`, so ordinary CSS files aren't.
+- **Reports build errors** with the `pre-style/compile` rule: invalid CSS, Sass errors (with your prepended variables and mixins defined), `${…}` where it can't go, `composes` mistakes, and `css` used other than as a tagged template. Stylesheet files (`.pre.css` and `.pre.scss`) are checked, and ordinary CSS files aren't.
 - **Lints `<style>` tags too,** in Astro components and HTML, when [`postcss-html`](https://github.com/ota-meshi/postcss-html) is installed: each `<style>` tag (with its `lang`) and `style` attribute is linted with the file's blocks. You can extend `stylelint-config-html` as well; pre.style's config, last, replaces its syntax with one that handles both.
 
 ### Stylelint options
@@ -1209,8 +1207,7 @@ The [Stylelint extension](https://marketplace.visualstudio.com/items?itemName=st
 - Before a build, Astro components are scanned like HTML, by matching `` css` `` and `` scss` ``. In a component that imports from `@pre.style/core`, text that only looks like a block, such as a code sample, is compiled too, and fails the build if it isn't valid CSS.
 - Positions in `scss` blocks point to the start of the block, since Sass's output doesn't match the original lines. In `.scss` files, Sass errors have positions, but source maps don't.
 - In `.scss` files, rules from modules loaded with `@use` are written as they are, like prepended files' rules, and their classes aren't exported: Sass writes them before the file's own rules.
-- Stylesheet imports must be static strings (`import`, `export … from`, and `import('./file.css', { with: { type: 'pre.style' } })`), and can't have a query.
-- TypeScript's content mapper handles every `.css` and `.scss` file in the program, since mappers are chosen by extension. A project that also imports Vite's `.module.css` files without the attribute gets pre.style's types for them.
+- Stylesheet imports must be static strings (`import`, `export … from`, and `import('./file.pre.css')`), and can't have a query.
 - Pages need a doctype (`<!doctype html>`). Without one, browsers use quirks mode, where class selectors ignore case, so classes like `.A` and `.a` would apply to each other's elements. See [Quirks mode](#quirks-mode).
 - Stylelint: stylesheet imports are followed relative to the importing file and as packages, but not through bundler aliases (Vite's `resolve.alias`, or tsconfig `paths`). A stylesheet imported only through an alias isn't checked by `pre-style/compile`.
 - Stylelint: prepended files apply to a whole file, so a `css` block also knows custom properties from `prependFiles.scss`. This can hide a warning, but never causes a false one.
@@ -1248,7 +1245,7 @@ npm run format     # Oxfmt
 npm run build
 ```
 
-`demo/` has three apps for trying pre.style on the client and server: a React Router app in framework mode (`react/react-router`), a TanStack Start app (`react/tanstack-start`), and an Astro app with React islands (`astro`). They have the same pages, and share a small React component library (`react/ui`), which ships its source with the blocks still in it (and a component styled from a `.scss` stylesheet file) and its design tokens, for each app's pre.style plugin to compile. The demos use the packages' TypeScript source, so changes to them show up without a build.
+`demo/` has three apps for trying pre.style on the client and server: a React Router app in framework mode (`react/react-router`), a TanStack Start app (`react/tanstack-start`), and an Astro app with React islands (`astro`). They have the same pages, and share a small React component library (`react/ui`), which ships its source with the blocks still in it (and a component styled from a `.pre.scss` stylesheet file) and its design tokens, for each app's pre.style plugin to compile. The demos use the packages' TypeScript source, so changes to them show up without a build.
 
 ```sh
 npm run demo:react-router          # dev server

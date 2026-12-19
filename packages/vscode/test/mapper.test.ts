@@ -4,7 +4,6 @@ import {
   addContentMapper,
   hasContentMapper,
   hasWildcardDeclaration,
-  removeWildcardDeclarations,
   supportsContentMappers,
   usesPreStyle,
   WILDCARD_DECLARATION,
@@ -37,7 +36,7 @@ describe('addContentMapper', () => {
     assert.ok(hasContentMapper(after));
     assert.equal(
       after,
-      '{\n  // Base config.\n  "extends": "./base.json",\n  "contentMappers": [\n    {\n      "package": "@pre.style/core",\n      "extensions": [\n        ".css",\n        ".scss"\n      ]\n    }\n  ],\n}\n',
+      '{\n  // Base config.\n  "extends": "./base.json",\n  "contentMappers": [\n    {\n      "package": "@pre.style/core"\n    }\n  ],\n}\n',
     );
   });
 
@@ -65,31 +64,12 @@ describe('addContentMapper', () => {
   });
 });
 
-describe('removeWildcardDeclarations', () => {
-  test('removes both declarations and keeps other code', () => {
-    const text = `declare const x: number;\n${WILDCARD_DECLARATION}declare module "*.svg";\n`;
-    assert.equal(
-      removeWildcardDeclarations(text),
-      'declare const x: number;\ndeclare module "*.svg";\n',
-    );
-  });
-
-  test('single quotes and one language', () => {
-    const text =
-      "declare module '*.scss' {\n  const c: { [k: string]: string };\n  export = c;\n}\nexport {};\n";
-    assert.equal(removeWildcardDeclarations(text), 'export {};\n');
-  });
-
-  test('null when only comments are left', () => {
-    assert.equal(
-      removeWildcardDeclarations(`// Stylesheet types.\n/* x */\n${WILDCARD_DECLARATION}`),
-      null,
-    );
-  });
-
-  test('detection', () => {
+describe('hasWildcardDeclaration', () => {
+  test('finds the stylesheet declaration, and no other', () => {
     assert.equal(hasWildcardDeclaration(WILDCARD_DECLARATION), true);
+    assert.equal(hasWildcardDeclaration("declare module '*.pre.scss' {}"), true);
     assert.equal(hasWildcardDeclaration('declare module "*.svg";'), false);
+    assert.equal(hasWildcardDeclaration('declare module "*.css" {}'), false);
     assert.equal(hasWildcardDeclaration("declare module '*.module.css' {}"), false);
   });
 });

@@ -28,6 +28,7 @@ import type { ParsedStylesheet } from './stylesheet.ts';
 import type { CnTable } from '../cn.ts';
 import type { CnVariables } from '../runtime.ts';
 import { SHORTHANDS } from '../shorthands.ts';
+import { isSheetFile } from '../sheet-files.ts';
 
 // Files prepended to blocks: an array for every block, or separate arrays
 // for `css` and `scss` blocks.
@@ -96,7 +97,7 @@ export interface BlockVariable {
   selector: string[] | null;
 }
 
-// A stylesheet file, imported with `with { type: 'pre.style' }`. Each class
+// A stylesheet file (`button.pre.css` or `button.pre.scss`). Each class
 // is exported with its class string.
 export interface Stylesheet {
   code: string;
@@ -709,6 +710,11 @@ export class Compiler {
       let from = file;
       let sheet = parsed!;
       if (c.from.type === 'file') {
+        if (!isSheetFile(c.from.path))
+          throw new PreStyleError(
+            `\`composes … from "${c.from.path}"\` must name a stylesheet file, whose name ends in \`.pre.css\` or \`.pre.scss\`.`,
+            c.position,
+          );
         from = resolvePath(dirname(file), c.from.path);
         dependencies.push(from);
         sheet = this.#readSheet(from);

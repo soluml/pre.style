@@ -1,4 +1,4 @@
-import * as styles from './Badge.scss' with { type: 'pre.style' };
+import { accent, badge, dot } from './Badge.pre.scss';
 
 export function Badge({
   tone = 'neutral',
@@ -8,8 +8,8 @@ export function Badge({
   children: React.ReactNode;
 }) {
   return (
-    <span className={tone === 'accent' ? styles.accent : styles.badge}>
-      <span className={styles.dot} />
+    <span className={tone === 'accent' ? accent : badge}>
+      <span className={dot} />
       {children}
     </span>
   );

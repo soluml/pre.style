@@ -2,10 +2,10 @@
 // oxlint-disable-next-line import/no-unassigned-import
 import './global.css';
 import { css } from '@pre.style/core';
-import { button } from './button.css' with { type: 'pre.style' };
+import { button } from './button.pre.css';
 
 export const primary = css`
-  composes: base from '../shared/base.css';
+  composes: base from '../shared/base.pre.css';
   color: red;
 `;
 

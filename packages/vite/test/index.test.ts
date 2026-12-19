@@ -363,13 +363,13 @@ describe('Astro components', () => {
     assert.match(css, /box-sizing:border-box/);
   });
 
-  // Excluded from the scan, `late.ts` imports `late.css`, which loads after
+  // Excluded from the scan, `late.ts` imports `late.pre.css`, which loads after
   // the CSS module that `Layout.astro` imports beside it.
   test("styles from files the scan didn't find are an error, not left out", async () => {
     await withField('astro-reset', { exclude: 'src/late.ts' }, () =>
       assert.rejects(
         build(astroConfig({}, 'astro-reset')),
-        /src\/late\.css added styles after the CSS was generated/,
+        /src\/late\.pre\.css added styles after the CSS was generated/,
       ),
     );
   });
@@ -416,10 +416,10 @@ describe('Astro components', () => {
 });
 
 describe('stylesheet files', () => {
-  test('imports with the pre.style attribute export each class string, and are built away', async () => {
+  test('imports of .pre.css and .pre.scss files export each class string, and are built away', async () => {
     const files = await buildFixture('sheets', { lightningcss: { minify: true } });
     const css = files.get('pre.style.css')!;
-    // `button.css`, `theme.scss`, and the block that composes from it.
+    // `button.pre.css`, `theme.pre.scss`, and the block that composes from it.
     assert.match(css, /\.[A-Za-z]+\{color:red\}/);
     assert.match(css, /\.[A-Za-z]+:hover\{color:#00f\}/);
     assert.match(css, /\.[A-Za-z]+\{background-color:#fff\}/);
@@ -465,7 +465,7 @@ describe('stylesheet files', () => {
     try {
       const main = await server.transformRequest('/src/main.ts');
       assert.doesNotMatch(main!.code, /with \{/);
-      const url = /from "(\/@id\/__x00__pre\.style-sheet:[^"]+\/button\.css\.js)"/.exec(
+      const url = /from "(\/@id\/__x00__pre\.style-sheet:[^"]+\/button\.pre\.css\.js)"/.exec(
         main!.code,
       )![1];
       // The browser's URL for the module's `\0` ID.
@@ -480,11 +480,11 @@ describe('stylesheet files', () => {
 
       // Asked for as a plain stylesheet, as Astro does for the page's styles,
       // it's empty: it isn't plain CSS.
-      const plain = await server.transformRequest('/src/button.css?inline');
+      const plain = await server.transformRequest('/src/button.pre.css?inline');
       assert.match(plain!.code, /export default ""/);
 
       // Changing the file updates its module, and the modules that compose from it.
-      const file = `${fixture('sheets')}/src/theme.scss`;
+      const file = `${fixture('sheets')}/src/theme.pre.scss`;
       const graph = server.environments.client.moduleGraph;
       const themeId = `\0pre.style-sheet:${file}.js`;
       await server.environments.client.transformRequest(themeId);
@@ -507,8 +507,31 @@ describe('stylesheet files', () => {
     }
   });
 
+  test('a stylesheet import from a file the plugin does not transform still resolves to its module', async () => {
+    const server = await createServer({
+      ...config('sheets', {}),
+      server: { middlewareMode: true, ws: false },
+    });
+    try {
+      const importer = `${fixture('sheets')}/src/main.ts`;
+      const resolved = await server.environments.client.pluginContainer.resolveId(
+        './button.pre.css',
+        importer,
+      );
+      assert.equal(resolved?.id, `\0pre.style-sheet:${fixture('sheets')}/src/button.pre.css.js`);
+      // With a query, it's Vite's, like any other stylesheet.
+      const inline = await server.environments.client.pluginContainer.resolveId(
+        './button.pre.css?inline',
+        importer,
+      );
+      assert.equal(inline?.id, `${fixture('sheets')}/src/button.pre.css?inline`);
+    } finally {
+      await server.close();
+    }
+  });
+
   test('errors in a stylesheet file report the file', async () => {
-    const file = `${fixture('sheets')}/src/button.css`;
+    const file = `${fixture('sheets')}/src/button.pre.css`;
     const original = readFileSync(file, 'utf8');
     writeFileSync(file, `${original}\n.bad { composes: missing; }\n`);
     try {
@@ -775,8 +798,8 @@ describe('dev', () => {
       const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
       assert.deepEqual(map.sources, [`${fixture('basic')}/src/main.ts`]);
       assert.match(map.sourcesContent[0], /const base = css`/);
-      // `sourceMap` turns on Vite's `css.devSourcemap`.
-      assert.equal(server.config.css.devSourcemap, true);
+      // `sourceMap` turns on Vite's `dev.sourcemap.css`.
+      assert.equal(server.config.environments.client.dev.sourcemap.css, true);
     } finally {
       await server.close();
     }
@@ -948,7 +971,7 @@ describe('dev', () => {
       await server.transformRequest('/src/main.ts');
       const css = await server.transformRequest('/__pre.style.css');
       assert.doesNotMatch(css!.code, /sourceMappingURL/);
-      assert.equal(server.config.css.devSourcemap, false);
+      assert.equal(server.config.environments.client.dev.sourcemap.css, false);
     } finally {
       await server.close();
     }

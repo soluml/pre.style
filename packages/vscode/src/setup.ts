@@ -4,7 +4,6 @@ import {
   addContentMapper,
   hasContentMapper,
   hasWildcardDeclaration,
-  removeWildcardDeclarations,
   supportsContentMappers,
   usesPreStyle,
   WILDCARD_DECLARATION,
@@ -12,7 +11,7 @@ import {
 
 export const SET_UP_COMMAND = 'pre-style.setUpTypes';
 const DISMISSED = 'pre-style.setUpTypes.dismissed';
-const STYLESHEET_IMPORT = /\btype\s*:\s*(["'])pre\.style\1/;
+const STYLESHEET_IMPORT = /(["'])[^"'?]+\.pre\.s?css\1/;
 
 interface Project {
   tsconfig: vscode.Uri;
@@ -20,8 +19,8 @@ interface Project {
   /** The project's installed TypeScript version. */
   typescript: string;
   mapper: boolean;
-  /** Declaration files with `declare module "*.css"` or `"*.scss"`. */
-  wildcards: vscode.Uri[];
+  /** Whether a declaration file has `declare module "*.pre.css"` or `"*.pre.scss"`. */
+  declared: boolean;
 }
 
 const decoder = new TextDecoder();
@@ -45,8 +44,7 @@ async function nearest(dir: vscode.Uri, path: string) {
   }
 }
 
-const isDone = (p: Project) =>
-  supportsContentMappers(p.typescript) ? p.mapper && !p.wildcards.length : p.wildcards.length > 0;
+const isDone = (p: Project) => (supportsContentMappers(p.typescript) ? p.mapper : p.declared);
 
 async function loadProject(tsconfig: vscode.Uri): Promise<Project | undefined> {
   const dir = vscode.Uri.joinPath(tsconfig, '..');
@@ -65,11 +63,11 @@ async function loadProject(tsconfig: vscode.Uri): Promise<Project | undefined> {
     new vscode.RelativePattern(dir, '**/*.d.ts'),
     '**/{node_modules,dist,.astro}/**',
   );
-  const wildcards: vscode.Uri[] = [];
+  let declared = false;
   for (const uri of declarations) {
-    if (hasWildcardDeclaration((await read(uri)) ?? '')) wildcards.push(uri);
+    if (hasWildcardDeclaration((await read(uri)) ?? '')) declared = true;
   }
-  return { tsconfig, dir, typescript, mapper, wildcards };
+  return { tsconfig, dir, typescript, mapper, declared };
 }
 
 async function findProjects(): Promise<Project[]> {
@@ -117,34 +115,12 @@ async function setUp(project: Project): Promise<string | undefined> {
     return undefined;
   }
 
-  let kept = false;
-  if (project.wildcards.length) {
-    const files = project.wildcards.map((u) => vscode.workspace.asRelativePath(u)).join(', ');
-    const choice = await vscode.window.showWarningMessage(
-      `Remove the declare module "*.css" and "*.scss" declarations in ${files}? TypeScript prefers them over the content mapper, so named imports stay untyped while they're there.`,
-      { modal: true },
-      'Remove',
-    );
-    if (choice === 'Remove') {
-      for (const uri of project.wildcards) {
-        const text = removeWildcardDeclarations((await read(uri)) ?? '');
-        if (text === null) edit.deleteFile(uri);
-        else await replace(uri, text);
-      }
-    } else {
-      kept = true;
-    }
-  }
-
   if (!(await vscode.workspace.applyEdit(edit))) {
     void vscode.window.showErrorMessage(`pre.style: couldn't set up ${name}.`);
     return undefined;
   }
   for (const uri of changed) await (await vscode.workspace.openTextDocument(uri)).save();
-  return (
-    `Set up the content mapper in ${name}. tsc needs the --runExternalCode flag to run it, and VS Code needs the workspace to be trusted.` +
-    (kept ? ' The wildcard declarations were kept, so named imports stay untyped.' : '')
-  );
+  return `Set up the content mapper in ${name}. tsc needs the --runExternalCode flag to run it, and VS Code needs the workspace to be trusted.`;
 }
 
 async function setUpCommand(only?: Project[]) {
