@@ -2,10 +2,5 @@
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"],
-  "contentMappers": [
-    {
-      "package": "@pre.style/core",
-      "extensions": [".css", ".scss"]
-    }
-  ]
+  "contentMappers": [{ "package": "@pre.style/core" }]
 }
