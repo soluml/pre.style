@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@pre.style/core": "3.1.0-alpha.11",
-    "oxc-parser": "^0.155.0",
+    "oxc-parser": "^0.163.0",
     "picomatch": "^4.0.7",
     "postcss": "^8.5.31",
     "postcss-scss": "^4.0.9"
@@ -71,7 +71,7 @@
   "peerDependencies": {
     "lightningcss": "^1.33.0",
     "postcss-html": "^2.0.0",
-    "sass": "^1.106.1",
+    "sass": "^1.106.1 || ^2.0.0",
     "stylelint": "^18.0.0"
   },
   "peerDependenciesMeta": {

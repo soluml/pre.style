@@ -775,8 +775,8 @@ describe('dev', () => {
       const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
       assert.deepEqual(map.sources, [`${fixture('basic')}/src/main.ts`]);
       assert.match(map.sourcesContent[0], /const base = css`/);
-      // `sourceMap` turns on Vite's `css.devSourcemap`.
-      assert.equal(server.config.css.devSourcemap, true);
+      // `sourceMap` turns on Vite's `dev.sourcemap.css`.
+      assert.equal(server.config.environments.client.dev.sourcemap.css, true);
     } finally {
       await server.close();
     }
@@ -948,7 +948,7 @@ describe('dev', () => {
       await server.transformRequest('/src/main.ts');
       const css = await server.transformRequest('/__pre.style.css');
       assert.doesNotMatch(css!.code, /sourceMappingURL/);
-      assert.equal(server.config.css.devSourcemap, false);
+      assert.equal(server.config.environments.client.dev.sourcemap.css, false);
     } finally {
       await server.close();
     }

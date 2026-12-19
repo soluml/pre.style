@@ -77,7 +77,11 @@ const time = scss`
   <div class={layout}>
     <section class={panel}>
       <h2>Notes</h2>
-      <ul class={list}>{notes.map((text) => <li>{text}</li>)}</ul>
+      <ul class={list}>
+        {notes.map((text) => (
+          <li>{text}</li>
+        ))}
+      </ul>
     </section>
     <section class={panel}>
       <h2>Add a note</h2>

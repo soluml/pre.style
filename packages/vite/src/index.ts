@@ -496,9 +496,14 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
       const names = libraries.map(({ name }) => name);
       return {
         // Vite only passes CSS source maps to the browser in dev with
-        // `css.devSourcemap`, so `sourceMap` turns it on unless it's set.
+        // `dev.sourcemap.css`, so `sourceMap` turns it on unless the user set
+        // it (or the deprecated `css.devSourcemap`, which Vite still reads).
         ...((options.sourceMap ?? env.command === 'serve') &&
-          userConfig.css?.devSourcemap === undefined && { css: { devSourcemap: true } }),
+          userConfig.css?.devSourcemap === undefined &&
+          typeof userConfig.dev?.sourcemap !== 'boolean' &&
+          userConfig.dev?.sourcemap?.css === undefined && {
+            dev: { sourcemap: { css: true } },
+          }),
         // Libraries are compiled from their source: not pre-bundled in dev,
         // and not left for Node to load on the server, so their blocks reach
         // this plugin.

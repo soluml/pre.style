@@ -72,13 +72,11 @@ const LINKS = [
     <header class={header}>
       <nav class={nav}>
         <span class={brand}>pre.style demo · Astro</span>
-        {
-          LINKS.map(([href, label]) => (
-            <a href={href} class={link} aria-current={path === href ? 'page' : undefined}>
-              {label}
-            </a>
-          ))
-        }
+        {LINKS.map(([href, label]) => (
+          <a href={href} class={link} aria-current={path === href ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
       </nav>
     </header>
     <main
