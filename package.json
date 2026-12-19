@@ -44,6 +44,14 @@
     "stylelint-config-standard-scss": "^18.0.0",
     "typescript": "^7.0.2"
   },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.18"
+    },
+    "svgo": {
+      "css-what": "^8.1.0"
+    }
+  },
   "engines": {
     "node": ">=24"
   }
