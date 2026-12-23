@@ -954,6 +954,15 @@ A few things aren't fallbacks:
 - **Custom properties**, which accept any value.
 - **Shorthands** are expanded into longhands, so `background: red; background: linear-gradient(…)` loses the `red`: the gradient's `background-color` (transparent) is a valid value in every browser.
 
+### One CSS file, not one per page
+
+pre.style writes one CSS file for the whole app, and doesn't split it by route or page, as some CSS-in-JS libraries do when rendering on the server. Splitting would usually make your users download more CSS, not less:
+
+- **Classes are shared between pages.** A class is one declaration, such as `display: flex` or `color: #333`, and most of them are used on many pages. A file per page would repeat them in every file, so each page a visitor opens downloads them again.
+- **The file is cached once.** After the first page, every other page's CSS is already in the browser cache, so moving between pages costs no CSS at all.
+- **It grows slowly.** Each declaration is written once however many components use it, so a large app's file stays close to a small one's: new pages mostly reuse classes that already exist.
+- **There's one request.** CSS blocks rendering, and one cached file is the fastest CSS to render. Splitting files to share classes between pages would add requests instead.
+
 ## Compared to utility-first frameworks
 
 Utility-first frameworks such as [Tailwind CSS](https://tailwindcss.com/) also produce atomic CSS, so the same styles cost about the same in either. The differences are elsewhere:
