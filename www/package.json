@@ -20,7 +20,7 @@
     "@astrojs/compiler-rs": "^0.6.0",
     "@iconify-json/icomoon-free": "^1.2.1",
     "@pre.style/stylelint": "3.1.0-alpha.7",
-    "@pre.style/vite": "3.1.0-alpha.18",
+    "@pre.style/vite": "3.1.0-alpha.19",
     "browserslist-config-baseline": "^0.5.0",
     "lightningcss": "^1.33.0",
     "oxfmt": "^0.83.0",

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { decode } from '@jridgewell/sourcemap-codec';
 import { MagicString } from 'magic-string';
+import { resolveTargets } from './targets.ts';
+import type { RuleData } from './testing.ts';
 import { createCn } from '@pre.style/core';
 import type { CnTable } from '@pre.style/core';
 import {
@@ -24,6 +26,7 @@ import type {
   LightningOptions,
   PackageConfig,
   ResolvedLibrary,
+  Stylesheet,
 } from '@pre.style/core/compiler';
 import type { EnvironmentModuleNode, Plugin, ResolvedConfig, Rollup, ViteDevServer } from 'vite';
 import {
@@ -105,6 +108,11 @@ const RESOLVED_CN_ID = '\0virtual:pre.style/cn';
 // The dev CSS module. Its resolved ID has no `\0`, so Vite's CSS plugin
 // handles it (including HMR).
 const CSS_ID = 'virtual:pre.style.css';
+// Helpers for unit tests, bound to the project's rules. Only in dev and test
+// runs (Vitest).
+const TEST_ID = 'virtual:pre.style/test';
+const RESOLVED_TEST_ID = '\0virtual:pre.style/test';
+const TESTING_ID = '@pre.style/vite/testing';
 const RUNTIME_ID = '@pre.style/core/runtime';
 const RUNTIME_DEV_ID = '@pre.style/core/runtime/dev';
 // What a block with `${…}` calls.
@@ -242,11 +250,111 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
     return table;
   };
 
-  // Reloads the dev CSS and `cn` modules after new classes are added.
-  const update = (revision: number) => {
+  // Calls `onBlock` for each block in the project's files, and `onSheet`
+  // for each stylesheet file they import, as a build finds them: the files
+  // in the app's `include` (and each library's), then the stylesheet files
+  // they import. Sorted, so names don't depend on the order the file system
+  // lists files. Errors in a file go to `onError`.
+  const forEachInProject = async (
+    context: { resolve: Rollup.PluginContext['resolve'] },
+    onBlock: (found: FoundBlock, file: string) => void,
+    onSheet: (sheet: Stylesheet) => void,
+    onError: (error: unknown, file: string) => void,
+  ) => {
+    const files = new Set<string>();
+    const add = async (cwd: string, include: string[], exclude: string[]) => {
+      // As patterns, not a function: Node passes a function only each
+      // entry's name, not its path from `cwd`.
+      for await (const file of glob(include, { cwd, exclude })) files.add(resolve(cwd, file));
+    };
+    const outDir = `${relative(app.dir, resolve(config.root, config.build.outDir))}/**`;
+    const { include, exclude } = app.config;
+    await add(app.dir, include ? toArray(include) : DEFAULT_INCLUDE, [
+      ...toArray(exclude),
+      NODE_MODULES,
+      outDir,
+    ]);
+    for (const library of libraries)
+      await add(library.dir, library.include, [...library.exclude, NODE_MODULES]);
+
+    // Stylesheet files the files import, which come after them.
+    const sheets = new Set<string>();
+    for (const id of [...files].toSorted()) {
+      const code = await readFile(id, 'utf8');
+      const imported = [...code.matchAll(SHEET_IMPORT)].map((match) => match[2]);
+      if (!code.includes('css`') && imported.length === 0) continue;
+      let specifiers: string[] = [];
+      try {
+        // Astro components aren't scripts until Astro compiles them, so
+        // their blocks and imports are found by text matching, like
+        // HTML's. Only counts depend on the scan, so a block Astro leaves
+        // out costs no more than a longer name.
+        let found: FoundBlock[] = [];
+        if (HTML.test(id)) found = htmlBlocks(code, id);
+        else if (ASTRO.test(id)) {
+          if (code.includes('@pre.style/core')) found = findInComponent(code);
+          specifiers = imported;
+        } else {
+          const analysis = findInScript(id, code);
+          found = analysis?.blocks ?? [];
+          specifiers = analysis?.sheets.map((sheet) => sheet.specifier) ?? [];
+        }
+        for (const b of found) onBlock(b, id);
+      } catch (error) {
+        onError(error, id);
+      }
+      for (const specifier of specifiers) {
+        const resolved = await context.resolve(specifier, id);
+        if (resolved !== null) sheets.add(cleanId(resolved.id));
+      }
+    }
+    for (const file of [...sheets].toSorted()) {
+      try {
+        onSheet({ code: await readFile(file, 'utf8'), lang: sheetLang(file), file });
+      } catch (error) {
+        onError(error, file);
+      }
+    }
+  };
+
+  // Whether `virtual:pre.style/test` compiled the project's files yet.
+  let testCompiled: Promise<void> | undefined;
+
+  // Every atomic class's rule, for the test helpers.
+  const testRules = (): RuleData[] => {
+    const names = new Set<string>();
+    for (const properties of Object.values(compiler.cnTable()))
+      for (const list of Object.values(properties))
+        for (const name of list.split(' ')) names.add(name);
+    return compiler.usages(names).map((usage) => {
+      // `color: red`, or fallbacks: `height: 100%; height: 100svh`.
+      const values = usage.declaration.split('; ').map((declaration) =>
+        declaration
+          .slice(declaration.indexOf(':') + 1)
+          .replace(/\s*!important$/, '')
+          .trim(),
+      );
+      return {
+        className: usage.className,
+        selector: selfSelector(usage.selector, usage.className),
+        atRules: usage.atRules,
+        property: usage.property,
+        values,
+        important: usage.important,
+        covers: usage.covers,
+        specificity: usage.specificity,
+        order: usage.order,
+      };
+    });
+  };
+
+  // Reloads the dev CSS, `cn`, and test modules after new classes are added.
+  // `except` is a module that's loading, so it already has them.
+  const update = (revision: number, except?: string) => {
     if (server === undefined || compiler.revision === revision) return;
     for (const environment of Object.values(server.environments)) {
-      for (const id of [RESOLVED_CSS_ID, RESOLVED_CN_ID]) {
+      for (const id of [RESOLVED_CSS_ID, RESOLVED_CN_ID, RESOLVED_TEST_ID]) {
+        if (id === except) continue;
         const module = environment.moduleGraph.getModuleById(id);
         if (module === undefined) continue;
         // Invalidated now, so the next request regenerates it. Only the
@@ -485,19 +593,35 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
     });
   };
 
-  const main: Plugin = {
+  // Reads the app's package.json field, and finds its libraries. Returns
+  // the libraries' package names.
+  const readApp = (root: string): string[] => {
+    const read = readConfig(root);
+    app = read;
+    configWarnings = [...read.warnings];
+    libraries = findLibraries(app.dir, app.config.libraries, (message) =>
+      configWarnings.push(message),
+    );
+    return libraries.map(({ name }) => name);
+  };
+
+  const main: Plugin & VitestHooks = {
     name: 'pre.style',
     enforce: 'pre',
 
+    // Vitest caches transformed modules between runs, keyed by their source
+    // and the config. Dev names classes as blocks compile, so a module from
+    // an earlier run could have names this run gives other classes. Modules
+    // with blocks, stylesheet imports, or `cn` aren't cached.
+    configureVitest(context) {
+      const define =
+        context.defineCacheKeyGenerator ?? context.experimental_defineCacheKeyGenerator;
+      define?.(({ sourceCode }) => (mayUse(sourceCode) ? false : undefined));
+    },
+
     config(userConfig, env) {
       cssImported = false;
-      const read = readConfig(resolve(userConfig.root ?? process.cwd()));
-      app = read;
-      configWarnings = [...read.warnings];
-      libraries = findLibraries(app.dir, app.config.libraries, (message) =>
-        configWarnings.push(message),
-      );
-      const names = libraries.map(({ name }) => name);
+      const names = readApp(resolve(userConfig.root ?? process.cwd()));
       return {
         // Vite only passes CSS source maps to the browser in dev with
         // `dev.sourcemap.css`, so `sourceMap` turns it on unless the user set
@@ -520,6 +644,22 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
 
     configResolved(resolved) {
       config = resolved;
+      // Vitest's root (`--root`, or `root` given to `createVitest`) is only in
+      // the resolved config, so `config` read the package of the current
+      // directory instead, such as a monorepo's root. The root's package is
+      // read again, and its libraries get the settings `config` gives them.
+      if (readConfig(resolved.root).dir !== app.dir) {
+        const names = readApp(resolved.root);
+        for (const environment of Object.values(resolved.environments)) {
+          environment.optimizeDeps.exclude = [
+            ...(environment.optimizeDeps.exclude ?? []),
+            ...names,
+          ];
+          const { noExternal } = environment.resolve;
+          if (noExternal !== true)
+            environment.resolve.noExternal = [...[noExternal].flat(), ...names];
+        }
+      }
       for (const message of configWarnings) config.logger.warn(`[pre.style] ${message}`);
       configWarnings = [];
     },
@@ -582,7 +722,17 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
               customPropertyLocalization,
             }),
           ),
-          lightningcss: options.lightningcss,
+          // Without targets of its own, the CSS is written for the app's
+          // browsers, so it's prefixed and keeps fallbacks like the rest of
+          // the app's CSS.
+          lightningcss: {
+            ...options.lightningcss,
+            targets:
+              options.lightningcss?.targets ??
+              resolveTargets(config, app.dir, (message) =>
+                config.logger.warn(`[pre.style] ${message}`),
+              ),
+          },
           sourceMap: options.sourceMap ?? config.command !== 'build',
           root: app.dir,
           warn: (message) => config.logger.warn(`[pre.style] ${message}`),
@@ -602,85 +752,31 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
       table = undefined;
       cssRevision = undefined;
 
-      // The app's files, then each library's, as absolute paths.
-      const files = new Set<string>();
-      const add = async (cwd: string, include: string[], exclude: string[]) => {
-        // As patterns, not a function: Node passes a function only each
-        // entry's name, not its path from `cwd`.
-        for await (const file of glob(include, { cwd, exclude })) files.add(resolve(cwd, file));
-      };
-      const outDir = `${relative(app.dir, resolve(config.root, config.build.outDir))}/**`;
-      const { include, exclude } = app.config;
-      await add(app.dir, include ? toArray(include) : DEFAULT_INCLUDE, [
-        ...toArray(exclude),
-        NODE_MODULES,
-        outDir,
-      ]);
-      for (const library of libraries)
-        await add(library.dir, library.include, [...library.exclude, NODE_MODULES]);
-
-      // Stylesheet files the scanned files import, which are scanned after
-      // them.
-      const sheets = new Set<string>();
-      // Sorted, so names don't depend on the order the file system lists files.
-      for (const id of [...files].toSorted()) {
-        const code = await readFile(id, 'utf8');
-        const imported = [...code.matchAll(SHEET_IMPORT)].map((match) => match[2]);
-        if (!code.includes('css`') && imported.length === 0) continue;
-        let specifiers: string[] = [];
-        try {
-          // Astro components aren't scripts until Astro compiles them, so
-          // their blocks and imports are found by text matching, like
-          // HTML's. Only counts depend on the scan, so a block Astro leaves
-          // out costs no more than a longer name.
-          let found: FoundBlock[] = [];
-          if (HTML.test(id)) found = htmlBlocks(code, id);
-          else if (ASTRO.test(id)) {
-            if (code.includes('@pre.style/core')) found = findInComponent(code);
-            specifiers = imported;
-          } else {
-            const analysis = findInScript(id, code);
-            found = analysis?.blocks ?? [];
-            specifiers = analysis?.sheets.map((sheet) => sheet.specifier) ?? [];
-          }
-          for (const b of found) {
-            // A block with `${…}` in a client script has to be found here:
-            // Astro ships the server build's CSS. In a frontmatter or template
-            // it's an error when it's compiled, and text matching can find code
-            // samples, so one that doesn't compile is left for then.
-            if (b.interpolation !== undefined && ASTRO.test(id))
-              try {
-                compiler.scan(block(b, id));
-              } catch (error) {
-                if (!(error instanceof PreStyleError)) throw error;
-              }
-            else compiler.scan(block(b, id));
-          }
-        } catch (error) {
-          fail(this, error, id);
-        }
-        for (const specifier of specifiers) {
-          const resolved = await this.resolve(specifier, id);
-          if (resolved !== null) sheets.add(cleanId(resolved.id));
-        }
-      }
-      for (const file of [...sheets].toSorted()) {
-        try {
-          compiler.scanStylesheet({
-            code: await readFile(file, 'utf8'),
-            lang: sheetLang(file),
-            file,
-          });
-        } catch (error) {
-          fail(this, error, file);
-        }
-      }
+      await forEachInProject(
+        this,
+        (b, id) => {
+          // A block with `${…}` in a client script has to be found here:
+          // Astro ships the server build's CSS. In a frontmatter or template
+          // it's an error when it's compiled, and text matching can find code
+          // samples, so one that doesn't compile is left for then.
+          if (b.interpolation !== undefined && ASTRO.test(id))
+            try {
+              compiler.scan(block(b, id));
+            } catch (error) {
+              if (!(error instanceof PreStyleError)) throw error;
+            }
+          else compiler.scan(block(b, id));
+        },
+        (sheet) => compiler.scanStylesheet(sheet),
+        (error, id) => fail(this, error, id),
+      );
       compiler.assignNames();
     },
 
     async resolveId(id, importer) {
       if (id === CN_ID) return RESOLVED_CN_ID;
       if (id === CSS_ID) return RESOLVED_CSS_ID;
+      if (id === TEST_ID) return RESOLVED_TEST_ID;
       const specifier = id.endsWith(SHEET_QUERY) ? id.slice(0, -SHEET_QUERY.length) : id;
       if (isSheetFile(specifier)) {
         const resolved = await this.resolve(specifier, importer, { skipSelf: true });
@@ -718,6 +814,27 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
           update(revision);
         }
         return { code, map: { mappings: '' } };
+      }
+      if (id === RESOLVED_TEST_ID) {
+        if (config.command === 'build')
+          return this.error(
+            `${TEST_ID} is for tests, such as Vitest's, and isn't available in builds.`,
+          );
+        // Every class the project's files have, whatever order tests import
+        // them in: they're compiled once, as a build's scan finds them.
+        // Classes added later reload this module (see `update`). A file that
+        // fails to compile is left for when a test imports it.
+        testCompiled ??= forEachInProject(
+          this,
+          (b, file) => void compiler.classString(block(b, file)),
+          (sheet) => void compiler.stylesheet(sheet),
+          () => {},
+        );
+        const revision = compiler.revision;
+        await testCompiled;
+        // The CSS and `cn` modules may have loaded before these classes.
+        update(revision, RESOLVED_TEST_ID);
+        return `import { createStyleTesting } from ${JSON.stringify(TESTING_ID)};\nexport const { styleRule, stylesOf, matchers } = createStyleTesting(${JSON.stringify(testRules())});\n`;
       }
       if (id === RESOLVED_CN_ID) {
         // Only apps with `${…}` load the runtime for this.
@@ -852,6 +969,41 @@ export default function preStyle(options: PreStyleOptions = {}): Plugin[] {
 // A stylesheet file's module: one constant export per class. Classes that
 // aren't valid identifiers (such as `primary-button`) are exported by
 // string name, imported as `import { 'primary-button' as primaryButton }`.
+// A class name as Lightning CSS writes it in a selector: an identifier
+// can't start with a digit, or a hyphen and a digit.
+const escapeClass = (name: string) =>
+  name.replace(/^(-?)(\d)/, (_, hyphen: string, digit: string) => `${hyphen}\\3${digit} `);
+
+// An atom's printed selector with its own class as `&`, as blocks write it:
+// `.D:hover` is `&:hover`, and `.dark .D` is `.dark &`.
+function selfSelector(selector: string, className: string): string {
+  const token = `.${escapeClass(className)}`;
+  let out = '';
+  let at = 0;
+  for (let i = selector.indexOf(token); i !== -1; i = selector.indexOf(token, i + 1)) {
+    const next = selector[i + token.length];
+    // Not a longer name that starts with this one.
+    if (next !== undefined && /[\w-]/.test(next) && !token.endsWith(' ')) continue;
+    out += `${selector.slice(at, i)}&`;
+    at = i + token.length;
+    i = at - 1;
+  }
+  return out + selector.slice(at);
+}
+
+// The part of Vitest's plugin API the plugin uses, so it doesn't depend on
+// Vitest's types. `experimental_defineCacheKeyGenerator` is Vitest 4's name.
+type CacheKeyGenerator = (context: {
+  id: string;
+  sourceCode: string;
+}) => string | false | undefined;
+interface VitestHooks {
+  configureVitest?(context: {
+    defineCacheKeyGenerator?(generator: CacheKeyGenerator): void;
+    experimental_defineCacheKeyGenerator?(generator: CacheKeyGenerator): void;
+  }): void;
+}
+
 function sheetModule(exports: CompiledStylesheet['exports']): string {
   let local = 0;
   return exports
