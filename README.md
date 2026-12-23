@@ -157,7 +157,7 @@ import { scss } from "@pre.style/core";
 const title = scss`
   $size: 2rem;
   font-size: $size;
-  margin-bottom: $size / 2;
+  margin-bottom: calc($size / 2);
 `;
 ```
 
@@ -1225,7 +1225,7 @@ The [Stylelint extension](https://marketplace.visualstudio.com/items?itemName=st
 
 ## Development
 
-The repo is an npm workspace with both packages under `packages/`.
+The repo is an npm workspace with its packages under `packages/`: `core`, `vite`, `stylelint`, `vscode` (the VS Code extension), and `devtools` (the DevTools extension).
 
 ### Priorities
 
