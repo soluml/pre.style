@@ -1127,6 +1127,42 @@ pre.style's config sets no style rules of its own: the rules come from the confi
 - **Knows `composes`.** It isn't reported as an unknown property, and its value is checked.
 - **Reports build errors** with the `pre-style/compile` rule: invalid CSS, Sass errors (with your prepended variables and mixins defined), `${…}` where it can't go, `composes` mistakes, and `css` used other than as a tagged template. Stylesheet files (`.pre.css` and `.pre.scss`) are checked, and ordinary CSS files aren't.
 - **Lints `<style>` tags too,** in Astro components and HTML, when [`postcss-html`](https://github.com/ota-meshi/postcss-html) is installed: each `<style>` tag (with its `lang`) and `style` attribute is linted with the file's blocks. You can extend `stylelint-config-html` as well; pre.style's config, last, replaces its syntax with one that handles both.
+- **Catches pre.style's pitfalls,** with the rules below.
+
+### Pitfall rules
+
+These rules report code that builds, but doesn't do what it seems to. pre.style's config turns them on.
+
+| Rule | Severity | Reports |
+| --- | --- | --- |
+| `pre-style/no-static-interpolation` | error, or warning for imports | A `${…}` whose value never changes, which adds the [runtime](#runtime-values) for nothing. Literals (`${12}`) and names only ever declared as a `const` holding one are errors. Imported values (`${tokens.red}`) are warnings, since an import could be a value that changes. Props, parameters, and anything else that can change aren't reported. |
+| `pre-style/no-important` | warning | `!important` in a block, or under a class in a stylesheet file. [`cn`](#combining-class-strings-with-cn) ignores it: a later class that sets the same property wins anyway. |
+| `pre-style/no-marker-only-class` | warning | A class in a stylesheet file that has no styles of its own and is only in [compound selectors](#classes-used-as-context), such as `active` in `.tab.active`. Its export applies nothing unless the element also has the other class. That's fine for a state class you always use with its partner; to silence it there, disable the rule for that line. |
+
+To change a rule's severity, or turn it off, set it in your own config's `rules`:
+
+```js
+export default {
+  extends: ['stylelint-config-standard', '@pre.style/stylelint/config'],
+  rules: {
+    'pre-style/no-important': null,
+    'pre-style/no-marker-only-class': [true, { severity: 'error' }],
+  },
+};
+```
+
+`pre-style/no-static-interpolation` gets its two severities from a function, exported as `staticInterpolationSeverity`. If you configure the rule yourself and want to keep them, pass it as the severity:
+
+```js
+import { staticInterpolationSeverity } from '@pre.style/stylelint';
+
+export default {
+  // …
+  rules: {
+    'pre-style/no-static-interpolation': [true, { severity: staticInterpolationSeverity }],
+  },
+};
+```
 
 ### Stylelint options
 

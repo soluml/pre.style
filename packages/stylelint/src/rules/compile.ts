@@ -1,17 +1,14 @@
-import { statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import stylelint, { type Rule } from 'stylelint';
 import type { Document } from 'postcss';
 import {
   createCompiler,
-  findLibraries,
   interpolatedBlock,
   PreStyleError,
-  readConfig,
   type Block,
-  type CompilerOptions,
   type LightningOptions,
 } from '@pre.style/core/compiler';
+import { scriptRanges } from '../blocks.ts';
+import { clearPackageOptions, packageOptions } from '../package-options.ts';
 import { blockInfo, misusedBlocks, type BlockInfo } from '../syntax.ts';
 import { isStylesheet } from '../stylesheets.ts';
 
@@ -40,60 +37,6 @@ const HTML_MESSAGE =
 const ASTRO_MESSAGE =
   "`${…}` can't be used in an Astro component's frontmatter or template, because that code only runs on the server, so nothing could set the value in the browser. Use a client script or an island, or `style`.";
 
-// How long a package's compiler options are trusted, as for the
-// stylesheet index.
-const REVALIDATE_MS = 1000;
-
-interface PackageOptions {
-  options: CompilerOptions;
-  stamp: string | null;
-  checked: number;
-}
-
-const packages = new Map<string, PackageOptions>();
-
-const stamp = (file: string) => {
-  try {
-    const { mtimeMs, size } = statSync(file);
-    return `${mtimeMs}:${size}`;
-  } catch {
-    return null;
-  }
-};
-
-// The compiler options for a file's package: the nearest package.json's
-// field, read again when it changes. Each package compiles its own files
-// with its own prepended files, and its libraries with theirs.
-function packageOptions(file: string): CompilerOptions {
-  const { dir } = readConfig(dirname(file));
-  const manifest = join(dir, 'package.json');
-  const now = Date.now();
-  const cached = packages.get(dir);
-  if (cached !== undefined && now - cached.checked < REVALIDATE_MS) return cached.options;
-  const current = stamp(manifest);
-  if (cached !== undefined && cached.stamp === current) {
-    cached.checked = now;
-    return cached.options;
-  }
-  const { config } = readConfig(dir);
-  const options: CompilerOptions = {
-    root: dir,
-    prependFiles: config.prependFiles,
-    keyframeLocalization: config.keyframeLocalization,
-    customPropertyLocalization: config.customPropertyLocalization,
-    libraries: findLibraries(dir, config.libraries).map((library) => ({
-      dir: library.dir,
-      prependFiles: library.prependFiles,
-      keyframeLocalization: library.keyframeLocalization,
-      customPropertyLocalization: library.customPropertyLocalization,
-    })),
-    // Sass warnings aren't lint problems.
-    warn: () => {},
-  };
-  packages.set(dir, { options, stamp: current, checked: now });
-  return options;
-}
-
 const firstLine = (message: string) => message.split('\n', 1)[0].trim();
 
 // Where an error is: core starts the message with `file:line:column: ` when
@@ -119,17 +62,6 @@ function locateError(
     }
   }
   return { ...fallback, message: firstLine(error.message) };
-}
-
-// The ranges of an Astro component's `<script>` contents, the only place
-// a block can have `${…}`.
-function scriptRanges(code: string): [number, number][] {
-  const ranges: [number, number][] = [];
-  for (const match of code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
-    const start = match.index + match[0].indexOf('>') + 1;
-    ranges.push([start, start + match[1].length]);
-  }
-  return ranges;
 }
 
 function compilerBlock({ found, lang }: BlockInfo, file: string): Block {
@@ -230,6 +162,4 @@ rule.meta = meta;
 export default createPlugin(ruleName, rule);
 
 // For tests: forgets every package's options.
-export function clearCompileOptions(): void {
-  packages.clear();
-}
+export const clearCompileOptions = clearPackageOptions;
