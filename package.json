@@ -48,12 +48,12 @@
     "@vscode/vsce": {
       "minimatch": "^11.0.18"
     },
+    "postcss-html": {
+      "htmlparser2": "^12.0.0"
+    },
     "svgo": {
       "css-what": "^8.1.0",
       "css-select": "^7.0.0"
-    },
-    "postcss-html": {
-      "htmlparser2": "^12.0.0"
     }
   },
   "engines": {
