@@ -993,7 +993,10 @@ function selfSelector(selector: string, className: string): string {
 
 // The part of Vitest's plugin API the plugin uses, so it doesn't depend on
 // Vitest's types. `experimental_defineCacheKeyGenerator` is Vitest 4's name.
-type CacheKeyGenerator = (context: { id: string; sourceCode: string }) => string | false | undefined;
+type CacheKeyGenerator = (context: {
+  id: string;
+  sourceCode: string;
+}) => string | false | undefined;
 interface VitestHooks {
   configureVitest?(context: {
     defineCacheKeyGenerator?(generator: CacheKeyGenerator): void;

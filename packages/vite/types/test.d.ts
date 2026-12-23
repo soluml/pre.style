@@ -4,6 +4,9 @@
 //
 //   /// <reference types="@pre.style/vite/test" />
 
+// This file declares a module by name, so it can't import: an import would
+// make it a module itself, where `declare module` only augments one.
+// oxlint-disable-next-line typescript/triple-slash-reference
 /// <reference path="./vitest.d.ts" />
 
 declare module 'virtual:pre.style/test' {
