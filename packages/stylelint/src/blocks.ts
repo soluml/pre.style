@@ -101,3 +101,14 @@ export function findBlocks(
   }
   return { blocks, errors };
 }
+
+// The ranges of an Astro component's `<script>` contents, the only place
+// a block can have `${…}`.
+export function scriptRanges(code: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  for (const match of code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    const start = match.index + match[0].indexOf('>') + 1;
+    ranges.push([start, start + match[1].length]);
+  }
+  return ranges;
+}

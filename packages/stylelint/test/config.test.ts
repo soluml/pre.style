@@ -37,6 +37,8 @@ describe('preStyle()', () => {
       'src/bad.tsx:6:11 pre-style/compile',
       'src/card.pre.css:1:1 pre-style/compile',
       'src/only-misused.ts:3:20 pre-style/compile',
+      // A client script's `${…}` of a `const`.
+      'src/page.astro:10:42 pre-style/no-static-interpolation',
       'src/page.astro:4:20 pre-style/compile',
     ]);
   });
@@ -49,10 +51,25 @@ describe('preStyle()', () => {
   });
 
   test('passes lightningcss to the compile rule', () => {
-    assert.deepEqual(preStyle({ packages: [project] }).rules, { 'pre-style/compile': true });
+    assert.deepEqual(preStyle({ packages: [project] }).rules?.['pre-style/compile'], true);
     assert.deepEqual(
-      preStyle({ packages: [project], lightningcss: { errorRecovery: true } }).rules,
-      { 'pre-style/compile': [true, { lightningcss: { errorRecovery: true } }] },
+      preStyle({ packages: [project], lightningcss: { errorRecovery: true } }).rules?.[
+        'pre-style/compile'
+      ],
+      [true, { lightningcss: { errorRecovery: true } }],
     );
+  });
+
+  test('turns on the pitfall rules, as warnings except constant `${…}`', () => {
+    const { rules = {} } = preStyle({ packages: [project] });
+    assert.deepEqual(rules['pre-style/no-important'], [true, { severity: 'warning' }]);
+    assert.deepEqual(rules['pre-style/no-marker-only-class'], [true, { severity: 'warning' }]);
+    const [on, { severity }] = rules['pre-style/no-static-interpolation'] as [
+      true,
+      { severity: (expression: string, kind: string) => string },
+    ];
+    assert.equal(on, true);
+    assert.equal(severity('12', 'constant'), 'error');
+    assert.equal(severity('tokens.red', 'import'), 'warning');
   });
 });

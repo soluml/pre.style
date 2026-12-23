@@ -373,16 +373,31 @@ export class Compiler {
   // anything, for tools that only need the names (such as the TypeScript
   // content mapper).
   classNames(sheet: Stylesheet): string[] {
+    return [...this.#parseOnly(sheet).classes.keys()];
+  }
+
+  // The classes a stylesheet file exports only as a marker: each is in a
+  // compound with the class that owns a rule (`.a.b`), and has no
+  // declarations or `composes` of its own, so applying it alone does
+  // nothing. Parsed without compiling or keeping anything, for linters.
+  markerOnlyClasses(sheet: Stylesheet): string[] {
+    const names: string[] = [];
+    for (const [name, target] of this.#parseOnly(sheet).classes)
+      if (target.marker && target.atoms.length === 0 && target.composes.length === 0)
+        names.push(name);
+    return names;
+  }
+
+  #parseOnly(sheet: Stylesheet) {
     const { options } = this.#sheetOptions(sheet);
     try {
-      const parsed = parseStylesheet(
+      return parseStylesheet(
         sheet.code,
         sheet.lang,
         sheet.file,
         relative(this.#root, sheet.file),
         options,
       );
-      return [...parsed.classes.keys()];
     } catch (error) {
       throw error instanceof PreStyleError ? locate(error, fileBlock(sheet.file)) : error;
     }

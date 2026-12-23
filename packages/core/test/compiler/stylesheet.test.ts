@@ -156,6 +156,23 @@ describe('stylesheet files', () => {
     );
   });
 
+  test('markerOnlyClasses lists classes exported only as a marker', async () => {
+    const root = project({});
+    const compiler = await createCompiler({ root });
+    const only = (code: string) =>
+      compiler.markerOnlyClasses({ code, lang: 'css', file: join(root, 'a.pre.css') });
+    // `active` is only in a compound, so its export is only its marker.
+    assert.deepEqual(only(`.tab { color: red; } .tab.active { color: blue; }`), ['active']);
+    // Its own declarations, or a `composes`, give it more than a marker.
+    assert.deepEqual(only(`.tab.active { color: blue; } .active { font-weight: bold; }`), []);
+    assert.deepEqual(
+      only(`.x { color: red; } .tab.active { color: blue; } .active { composes: x; }`),
+      [],
+    );
+    // Context classes that own nothing aren't exported, so aren't listed.
+    assert.deepEqual(only(`.card:hover .title { color: red; }`), []);
+  });
+
   test('markers replace exported classes in pseudo-class arguments and global rules', async () => {
     const { exports, css: output } = await compileSheet(`
       .open { color: red; }
