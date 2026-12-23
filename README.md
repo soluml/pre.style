@@ -1107,9 +1107,28 @@ For stylesheet files, see [Types](#types).
 
 ## Testing
 
-Run your unit tests with [Vitest](https://vitest.dev/), which uses your Vite config, so the plugin compiles your blocks in tests as it does in your app. Test DOMs such as jsdom don't apply the CSS file, so `getComputedStyle` can't tell you what an element looks like. The plugin's test helpers read an element's classes the way a browser's cascade would instead.
+Run your unit tests with [Vitest](https://vitest.dev/) 4 or later, which uses your Vite config, so the plugin compiles your blocks in tests as it does in your app. Test DOMs such as jsdom don't apply the CSS file, so `getComputedStyle` can't tell you what an element looks like. The plugin's test helpers read an element's classes the way a browser's cascade would instead.
 
-Register the matcher in a [setup file](https://vitest.dev/config/#setupfiles):
+### Setup
+
+Vitest reads `vite.config.ts`, so if the plugin is there, there's nothing to add. If you have a separate `vitest.config.ts`, add the plugin to it too. Then point Vitest at a setup file, and pick a DOM environment if your tests render elements:
+
+```ts
+// vite.config.ts
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite';
+import preStyle from '@pre.style/vite';
+
+export default defineConfig({
+  plugins: [preStyle()],
+  test: {
+    environment: 'jsdom', // or 'happy-dom'; not needed to test class strings
+    setupFiles: ['./vitest.setup.ts'],
+  },
+});
+```
+
+Register the matcher in the [setup file](https://vitest.dev/config/#setupfiles):
 
 ```ts
 // vitest.setup.ts
@@ -1119,9 +1138,9 @@ import { matchers } from 'virtual:pre.style/test';
 expect.extend(matchers);
 ```
 
-For types, add `"@pre.style/vite/test"` to `compilerOptions.types` in your `tsconfig.json`.
+For types, add `"@pre.style/vite/test"` to `compilerOptions.types` in your `tsconfig.json`. It types `virtual:pre.style/test` and adds `toHaveStyleRule` to Vitest's `expect`. To type a single file instead, start it with `/// <reference types="@pre.style/vite/test" />`.
 
-Then check the styles an element gets:
+### `toHaveStyleRule`
 
 ```tsx
 import { render, screen } from '@testing-library/react';
@@ -1137,25 +1156,56 @@ test('a danger button is red', () => {
 });
 ```
 
-`toHaveStyleRule(property, value?, options?)` checks the value that **wins**, as the browser would pick it: an `!important` declaration first, then the more specific selector, then the class that comes later in the CSS file. The order of the class string doesn't matter. So when two classes set the same property and you joined them without [`cn`](#combining-class-strings-with-cn), the test sees what your users see, and its message says which class won and why.
+`toHaveStyleRule(property, value?, options?)` checks the value that **wins**, as the browser would pick it: an `!important` declaration first, then the more specific selector, then the class that comes later in the CSS file. The order of the class string doesn't matter. So when two classes set the same property and you joined them without [`cn`](#combining-class-strings-with-cn), the test sees what your users see.
 
-- **Values** can be written any way CSS allows (`'white'` matches `#fff`), or be a RegExp or an asymmetric matcher such as `expect.stringContaining('rem')`. Leave the value out to check that any class sets the property.
-- **Options** say which conditions to read the styles under: `modifier` (`':hover'`, `'::before'`, or a selector with `&`, such as `'.dark &'`), `media`, `supports`, `container`, and `atRules` for others (`['@starting-style']`). Rules under other conditions don't count, so a `:hover` rule never wins unless you ask for `:hover`.
-- **Shorthands** are expanded into longhands, so check `padding-top` rather than `padding`.
 - **Targets** can be an element or a class string, so you can test a block or a `cn` call without rendering anything: `expect(cn(base, danger)).toHaveStyleRule('color', 'red')`.
+- **Values** can be written any way CSS allows (`'white'` matches `#fff`), or be a RegExp or an asymmetric matcher such as `expect.stringContaining('rem')`. Leave the value out to check that any class sets the property, and use `.not` to check that none does.
+- **Options** say which conditions to read the styles under:
 
-The module also exports two functions, for any test runner assertion:
+  | Option      | Example                                      | Counts rules under                                  |
+  | ----------- | -------------------------------------------- | --------------------------------------------------- |
+  | `modifier`  | `':hover'`, `'::before'`, `'.dark &'`        | that selector; without `&`, it's added to the class |
+  | `media`     | `'(min-width: 768px)'`                       | that `@media` query                                 |
+  | `supports`  | `'(display: grid)'`                          | that `@supports` condition                          |
+  | `container` | `'(width > 400px)'`                          | that `@container` query                             |
+  | `atRules`   | `['@starting-style']`, `['@layer base']`     | any other at-rules, written in full                 |
+
+  Rules always count when they need no conditions, and never count under conditions you didn't ask for, so a `:hover` rule never wins unless you pass `modifier: ':hover'`.
+- **Shorthands** are expanded into longhands, so check `padding-top` rather than `padding`.
+
+When the test fails, the message says which class won and why. If the class you expected is on the element but lost, it names it too:
+
+```
+Expected color to be "red", but it's "gray", from .B (color: gray). .A (color: red) is on the element too, but loses to it, which comes later in the CSS. To have the later class in the class string win, combine them with `cn`.
+```
+
+The `cn` hint appears only when `cn` would fix it, that is when both rules have the same conditions. Otherwise the reason is that the winner is `!important` or has a more specific selector. When nothing sets a shorthand you asked for, the message names a longhand that is set.
+
+### `styleRule` and `stylesOf`
+
+The module also exports two functions, for assertions the matcher doesn't cover, or for other `expect` styles:
 
 ```ts
 import { styleRule, stylesOf } from 'virtual:pre.style/test';
 
-styleRule(button, 'color'); // { property: 'color', value: 'red', className: 'B', … }
-stylesOf(button, { modifier: ':hover' }); // each property's winning rule, and the rules it overrides
+styleRule(button, 'color');
+// { property: 'color', value: 'red', fallbacks: [], important: false,
+//   className: 'B', selector: '&', atRules: [] }
+
+stylesOf(button, { modifier: ':hover' });
+// { color: { …the winning rule, overridden: [ …the rules it beats ] }, … }
 ```
 
-Values in their results are as the CSS file has them, so `red` may be `red` and `white` is `#fff`.
+- `styleRule(target, property, options?)` returns the winning rule, or `undefined` if no class sets the property. `value` is what the browser uses, and `fallbacks` the values written before it for browsers that don't support it.
+- `stylesOf(target, options?)` returns every property the classes set, each with its winning rule and, in `overridden`, the rules it beats.
+- They take the same targets and options as the matcher. Their values are as the CSS file has them, after Lightning CSS has minified them, so `white` is `#fff`. The matcher accounts for this; compare results from the functions to the minified form.
 
-The helpers know every class in your project, wherever it's defined. The first time a test imports them, the plugin compiles the files in your `include` globs, as a build does, so classes from components the test hasn't imported yet are there too. [Runtime values](#runtime-values) show as the `var()` the class uses, since their values are only set in the browser. They're for tests only: importing `virtual:pre.style/test` in a build fails it.
+### How the helpers see your styles
+
+- **Every class in the project.** The first time a test imports `virtual:pre.style/test`, the plugin compiles the files in your `include` globs, as a build does. Classes from components the test hasn't imported yet are there too.
+- **Runtime values** ([`${…}` in a block](#runtime-values)) show as the `var()` the class uses, since their values are only set in the browser.
+- **Vitest's module cache.** Vitest can reuse transformed files between runs. The plugin keeps files that use pre.style out of it, since adding a block in one file can change another file's class names.
+- **Tests only.** Importing `virtual:pre.style/test` in a build fails it.
 
 ## Errors
 
