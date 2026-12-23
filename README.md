@@ -945,7 +945,7 @@ css`
 }
 ```
 
-Lightning CSS drops the fallbacks your [`targets`](#configuration) don't need, so set `targets` to keep them. Without `targets`, it assumes current browsers and writes only `height: 100svh` (which then shares a class with any other `height: 100svh`). Values it can't parse, such as `calc-size()`, always keep their fallbacks.
+Lightning CSS drops the fallbacks your [browser targets](#browser-targets) don't need. When every target supports `100svh`, it writes only `height: 100svh` (which then shares a class with any other `height: 100svh`). Values it can't parse, such as `calc-size()`, always keep their fallbacks.
 
 A few things aren't fallbacks:
 
@@ -953,6 +953,27 @@ A few things aren't fallbacks:
 - **A value with `var()`, `env()`, or `${…}`** replaces the declarations before it. Browsers only check these values when they're used, so they never fall back: an invalid value, or a `${…}` that is `null`, makes the property `unset`. To fall back from `${…}`, use a default (`height: var(${h}, 100%)`). A `${…}` followed by a static value is a real fallback (`height: ${h}; height: 100svh`).
 - **Custom properties**, which accept any value.
 - **Shorthands** are expanded into longhands, so `background: red; background: linear-gradient(…)` loses the `red`: the gradient's `background-color` (transparent) is a valid value in every browser.
+
+### Browser targets
+
+The CSS is written for the browsers your app supports: Lightning CSS adds the vendor prefixes they need and keeps the fallbacks they need. This happens after your blocks become classes, so a prefix goes in the same class as its declaration, and adds no class names:
+
+```css
+.A {
+  -webkit-user-select: none;
+  user-select: none;
+}
+```
+
+The plugin uses the first of these that's set:
+
+1. `targets` in the plugin's [`lightningcss`](#plugin-options) option.
+2. Your Vite config's `css.lightningcss.targets`.
+3. Your Vite config's `build.cssTarget`, or `build.target`, such as `'safari16.4'` or `'es2022'`.
+4. Your [browserslist](https://github.com/browserslist/browserslist) config: a `browserslist` field in `package.json`, or a `.browserslistrc` file. It needs the `browserslist` package installed. Vite itself doesn't read browserslist, so pre.style uses it only when your Vite config doesn't set targets.
+5. Vite's default target, [Baseline Widely Available](https://vite.dev/config/build-options#build-target).
+
+The plugin uses the same targets in dev and in builds. A target of `'esnext'` means current browsers, with no prefixes.
 
 ### One CSS file, not one per page
 
@@ -1038,7 +1059,7 @@ preStyle({
 
 | Option          | Default                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lightningcss`  |                                  | [Lightning CSS options](https://lightningcss.dev/transforms.html), such as `minify`, `targets`, `drafts`, and `visitor`. A `visitor` runs before pre.style processes each block. `filename`, `code`, `sourceMap`, `projectRoot`, `inputSourceMap`, and `cssModules` are ignored.                                                                                                                                                                                             |
+| `lightningcss`  |                                  | [Lightning CSS options](https://lightningcss.dev/transforms.html), such as `minify`, `targets` (by default, [your app's](#browser-targets)), `drafts`, and `visitor`. A `visitor` runs before pre.style processes each block. `filename`, `code`, `sourceMap`, `projectRoot`, `inputSourceMap`, and `cssModules` are ignored.                                                                                                                                                                                             |
 | `sourceMap`     | `true` in dev, `false` in builds | Generate a source map for the CSS, mapping each class to the first block it appears in (a source map can only point to one place; the [DevTools extension](#tracing-classes-with-the-devtools-extension) lists them all). In dev, it's shown in the browser (the plugin turns on Vite's `dev.sourcemap.css`, unless you set it). In builds, it's written next to `output.file`. When you import `virtual:pre.style.css`, builds have no CSS source map, because Vite doesn't write them for bundled CSS.                                                                                                        |
 | `sourceAttributes` | `true` in dev, except in test runs | In dev, mark each `className`/`class` attribute in JSX and Astro components with where it's written (as `data-pre-style-at` on elements and `data-pre-style-from` on components), so the [DevTools extension](#tracing-classes-with-the-devtools-extension) can link an element to the line that set its classes. Needs `sourceMap`. Off by default in Vite's `test` mode (as in Vitest), so rendered markup and snapshots don't change; set it to `true` to have them there too. Builds never have the attributes. |
 | `layer`         | `false`                          | Wrap the CSS in a [cascade layer](https://developer.mozilla.org/docs/Web/CSS/@layer): `false` for none, `""` for an unnamed layer, or the layer's name, such as `"pre.style"` or `"vendor.pre-style"`. `@import` and `@namespace` rules stay before the layer, since they can't be inside one. `@layer` rules from blocks become layers nested in it. Browsers without cascade layers (Chrome before 99, Safari before 15.4, Firefox before 97) ignore everything inside it. |
@@ -1083,6 +1104,58 @@ If you can't add one, for example because your CSS is loaded into a page you don
 `css` and `scss` must be used as tagged templates (`` css`…` ``), and every block must be compiled by the plugin. If code that uses them runs without the plugin, for example in tests run directly in Node, they throw an error saying the transform wasn't applied, instead of silently rendering unstyled.
 
 For stylesheet files, see [Types](#types).
+
+## Testing
+
+Run your unit tests with [Vitest](https://vitest.dev/), which uses your Vite config, so the plugin compiles your blocks in tests as it does in your app. Test DOMs such as jsdom don't apply the CSS file, so `getComputedStyle` can't tell you what an element looks like. The plugin's test helpers read an element's classes the way a browser's cascade would instead.
+
+Register the matcher in a [setup file](https://vitest.dev/config/#setupfiles):
+
+```ts
+// vitest.setup.ts
+import { expect } from 'vitest';
+import { matchers } from 'virtual:pre.style/test';
+
+expect.extend(matchers);
+```
+
+For types, add `"@pre.style/vite/test"` to `compilerOptions.types` in your `tsconfig.json`.
+
+Then check the styles an element gets:
+
+```tsx
+import { render, screen } from '@testing-library/react';
+
+test('a danger button is red', () => {
+  render(<Button variant="danger">Delete</Button>);
+  const button = screen.getByRole('button');
+
+  expect(button).toHaveStyleRule('color', 'red');
+  expect(button).toHaveStyleRule('color', 'darkred', { modifier: ':hover' });
+  expect(button).toHaveStyleRule('padding-top', '1rem', { media: '(min-width: 768px)' });
+  expect(button).not.toHaveStyleRule('text-decoration-line');
+});
+```
+
+`toHaveStyleRule(property, value?, options?)` checks the value that **wins**, as the browser would pick it: an `!important` declaration first, then the more specific selector, then the class that comes later in the CSS file. The order of the class string doesn't matter. So when two classes set the same property and you joined them without [`cn`](#combining-class-strings-with-cn), the test sees what your users see, and its message says which class won and why.
+
+- **Values** can be written any way CSS allows (`'white'` matches `#fff`), or be a RegExp or an asymmetric matcher such as `expect.stringContaining('rem')`. Leave the value out to check that any class sets the property.
+- **Options** say which conditions to read the styles under: `modifier` (`':hover'`, `'::before'`, or a selector with `&`, such as `'.dark &'`), `media`, `supports`, `container`, and `atRules` for others (`['@starting-style']`). Rules under other conditions don't count, so a `:hover` rule never wins unless you ask for `:hover`.
+- **Shorthands** are expanded into longhands, so check `padding-top` rather than `padding`.
+- **Targets** can be an element or a class string, so you can test a block or a `cn` call without rendering anything: `expect(cn(base, danger)).toHaveStyleRule('color', 'red')`.
+
+The module also exports two functions, for any test runner assertion:
+
+```ts
+import { styleRule, stylesOf } from 'virtual:pre.style/test';
+
+styleRule(button, 'color'); // { property: 'color', value: 'red', className: 'B', … }
+stylesOf(button, { modifier: ':hover' }); // each property's winning rule, and the rules it overrides
+```
+
+Values in their results are as the CSS file has them, so `red` may be `red` and `white` is `#fff`.
+
+The helpers know every class in your project, wherever it's defined. The first time a test imports them, the plugin compiles the files in your `include` globs, as a build does, so classes from components the test hasn't imported yet are there too. [Runtime values](#runtime-values) show as the `var()` the class uses, since their values are only set in the browser. They're for tests only: importing `virtual:pre.style/test` in a build fails it.
 
 ## Errors
 

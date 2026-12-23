@@ -9,6 +9,7 @@
   "exclude": [
     "test/fixtures/astro-reset/src/late.ts",
     "test/fixtures/library/**",
-    "test/fixtures/sheets/**"
+    "test/fixtures/sheets/**",
+    "test/fixtures/testing/src/button.ts"
   ]
 }
