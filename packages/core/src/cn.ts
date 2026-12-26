@@ -55,7 +55,9 @@ function resolve(classes: string[], lookup: CnLookup): string[] {
     }
     kept.push(c);
   }
-  return kept.toReversed();
+  // `toReversed` needs newer browsers than the rest of the runtime.
+  // oxlint-disable-next-line unicorn/no-array-reverse -- `kept` is only used here.
+  return kept.reverse();
 }
 
 export function createCn(
