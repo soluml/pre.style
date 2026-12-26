@@ -445,24 +445,21 @@ Values need code that runs in the browser. `${…}` fails the build in HTML, and
 
 #### Browser support
 
-Runtime values work in every [Baseline](https://developer.mozilla.org/en-US/docs/Glossary/Baseline/Compatibility) browser. This is the first version of each browser that supports each part of pre.style that runs in the browser, or depends on a value set there:
+Runtime values work in every [Baseline](https://developer.mozilla.org/en-US/docs/Glossary/Baseline/Compatibility) browser. This is the first version of each browser that supports each part of pre.style that runs in the browser:
 
 | Feature | Chrome and Edge | Firefox | Safari and iOS Safari | Samsung Internet | Baseline | Global usage |
 | --- | --- | --- | --- | --- | --- | --- |
-| `${…}` values, including in `@keyframes` | 99 | 101 | 16.4 | 18 | Widely available | 95.0% |
+| `${…}` values | 99 | 101 | 16.4 | 18 | Widely available | 95.0% |
 | [`type()`](#typed-values-with-type), and values that don't inherit | 99 | 128 | 16.4 | 18 | Newly available (July 2024) | 94.5% |
 | [`cn`](#combining-class-strings-with-cn) calls that run in the browser | 93 | 92 | 15.4 | 17 | Widely available | 95.4% |
-| `${…}` in `@position-try` | 125 | 147 | 26 | 27 | Newly available (January 2026) | 87.9% |
-| `${…}` in `@function` | 139 | No | 27.3 | 30 | Limited availability | 72.8% |
 
-Blocks without `${…}`, and `cn` calls resolved during the build, run no JavaScript, so their support is that of the CSS you write.
+Blocks without `${…}`, and `cn` calls resolved during the build, run no JavaScript, so their support is that of the CSS you write. Likewise, `${…}` doesn't change the support of the CSS it's used in, such as `@position-try` or `@function`.
 
 In older browsers:
 
 - **`${…}` values** aren't set, so the page keeps its defaults. They need [constructable stylesheets](https://caniuse.com/mdn-api_document_adoptedstylesheets) that can be added to a page's existing ones.
 - **`type()`, and values that don't inherit,** need [`@property`](https://caniuse.com/mdn-css_at-rules_property). Without it (Firefox 101 to 127), values work, but an element with no value of its own takes its parent's instead of its default, and a typed value has no default.
 - **`cn`** throws an error, because it uses [`Object.hasOwn()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/hasOwn). To support these browsers, add a polyfill for it.
-- **`@position-try` and `@function`** are ignored, and the rest of the block's styles still apply.
 
 Versions are from [MDN's compatibility data](https://github.com/mdn/browser-compat-data), and usage is from [caniuse](https://caniuse.com/), through [Browserslist](https://browsersl.ist/), as of December 2026.
 
