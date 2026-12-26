@@ -284,9 +284,11 @@ describe('in the browser', () => {
   });
 });
 
-// The runtime has to work in every Baseline browser. These are the platform APIs
-// it uses, each checked against MDN's compatibility data, with when it became
-// Baseline. Using a new one fails this test: check it's Baseline, then add it.
+// The runtime and `cn` have to work in every Baseline browser. These are the
+// platform APIs they use, each checked against MDN's compatibility data, with
+// when it became Baseline. Using a new one fails this test: check it's Baseline,
+// then add it, and update the README's browser support table if it's newer than
+// the rest.
 const BASELINE_APIS = new Set([
   'CSSStyleSheet', // March 2023, with `document.adoptedStyleSheets`.
   'Map', // Long before Baseline.
@@ -296,23 +298,36 @@ const BASELINE_APIS = new Set([
   'sheet.cssRules', // Long before Baseline.
   'sheet.insertRule', // Long before Baseline.
   'style.setProperty', // Long before Baseline.
+  'Array.isArray', // Long before Baseline.
   'Math.floor', // Long before Baseline.
   'Math.imul', // Long before Baseline.
   'Number.isFinite', // Long before Baseline.
+  'Object.entries', // Long before Baseline.
   'Object.hasOwn', // March 2022.
 ]);
 
-test('the runtime only uses platform APIs known to be Baseline', () => {
-  const source = readFileSync(new URL('../src/runtime.ts', import.meta.url), 'utf8').replace(
-    /\/\/.*$/gm,
-    '',
-  );
-  const used = [
-    ...source.matchAll(
-      /\b(?:document|window|navigator|globalThis|sheet|style|Math|Number|Object|Array|Reflect|Intl|CSS)\.\w+/g,
-    ),
-    ...source.matchAll(/\b(?:new|extends) ([A-Z]\w+)/g),
-  ].map((match) => match[1] ?? match[0]);
-  for (const api of used) assert.ok(BASELINE_APIS.has(api), `${api} isn't checked yet`);
-  assert.ok(used.includes('document.adoptedStyleSheets'), 'the check found no APIs');
+// Methods called on values, whose types the check can't see. All are from long
+// before Baseline, except `flatMap` (January 2020).
+const BASELINE_METHODS = new Set(
+  'add charCodeAt flatMap get has join map push replace reverse set slice split toString toUpperCase'.split(
+    ' ',
+  ),
+);
+
+test('the runtime and cn only use platform APIs known to be Baseline', () => {
+  const apis = new Set<string>();
+  for (const file of ['runtime.ts', 'cn.ts', 'shorthands.ts']) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').replace(
+      /\/\/.*$/gm,
+      '',
+    );
+    const named =
+      /\b(?:document|window|navigator|globalThis|sheet|style|Math|Number|Object|Array|Reflect|Intl|CSS)\.\w+/g;
+    for (const [api] of source.matchAll(named)) apis.add(api);
+    for (const [, api] of source.matchAll(/\b(?:new|extends) ([A-Z]\w+)/g)) apis.add(api);
+    for (const [, method] of source.replace(named, '').matchAll(/(?<!\.)\.(\w+)\(/g))
+      assert.ok(BASELINE_METHODS.has(method), `${file}: .${method}() isn't checked yet`);
+  }
+  for (const api of apis) assert.ok(BASELINE_APIS.has(api), `${api} isn't checked yet`);
+  assert.ok(apis.has('document.adoptedStyleSheets'), 'the check found no APIs');
 });
