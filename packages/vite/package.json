@@ -1,6 +1,6 @@
 {
   "name": "@pre.style/vite",
-  "version": "3.1.0-alpha.19",
+  "version": "3.1.0-beta.0",
   "description": "Vite plugin for pre.style.",
   "keywords": [
     "atomic-css",
@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@jridgewell/sourcemap-codec": "^1.6.0",
-    "@pre.style/core": "3.1.0-alpha.14",
+    "@pre.style/core": "3.1.0-beta.0",
     "magic-string": "^1.4.3",
     "oxc-parser": "^0.163.0"
   },
