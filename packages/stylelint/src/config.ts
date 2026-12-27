@@ -33,7 +33,7 @@ export const languageOptions = {
 const literal = (path: string) => path.replaceAll('\\', '/').replace(/[*?[\]{}()!+@]/g, '\\$&');
 
 // The files a package prepends, for either language.
-function prependedFiles(dir: string, prependFiles: PrependFiles | undefined): string[] {
+export function prependedFiles(dir: string, prependFiles: PrependFiles | undefined): string[] {
   if (prependFiles === undefined) return [];
   const files = Array.isArray(prependFiles)
     ? prependFiles

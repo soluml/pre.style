@@ -1301,6 +1301,35 @@ export default {
 };
 ```
 
+### Blocks or stylesheet files
+
+`pre-style/authoring-style` keeps a project to one way of writing styles: all in blocks, or all in [stylesheet files](#stylesheet-files). It's off by default. To turn it on, choose one in your config's `rules`:
+
+```js
+export default {
+  extends: ['stylelint-config-standard', '@pre.style/stylelint/config'],
+  rules: {
+    'pre-style/authoring-style': 'blocks', // or 'files'
+  },
+};
+```
+
+| Value | Reports |
+| --- | --- |
+| `'blocks'` | Every `.pre.css` and `.pre.scss` file, including ones blocks only use with `composes`. |
+| `'files'` | Every `css` and `scss` block. |
+| `null` | Nothing (the default). |
+
+Ordinary CSS files, CSS Modules, `<style>` tags, and your `prependFiles` are never reported.
+
+Stylesheet files can't have [runtime values](#runtime-values). To use stylesheet files for everything else, allow blocks with `${…}`:
+
+```js
+'pre-style/authoring-style': ['files', { ignore: ['interpolated-blocks'] }],
+```
+
+In a monorepo, use Stylelint's [`overrides`](https://stylelint.io/user-guide/configure#overrides) to give packages different values.
+
 ### Stylelint options
 
 For options, use `preStyle()` instead of `'@pre.style/stylelint/config'`:
