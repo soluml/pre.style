@@ -16,7 +16,8 @@ export interface PreStyleOptions extends PrependOptions, ScopeOptions {
 // pre.style's Stylelint config: the syntax that finds blocks, `composes`,
 // prepended files as reference files, and pre.style's rules: `compile`, and
 // warnings (errors for constant `${…}`) for pre.style's pitfalls. It sets
-// no style rules. Put it last in `extends`, after configs (such as
+// no style rules, and leaves `pre-style/authoring-style` for projects to
+// turn on. Put it last in `extends`, after configs (such as
 // `stylelint-config-standard-scss`) that set their own `customSyntax`.
 export function preStyle(options: PreStyleOptions = {}): Config {
   const { include, exclude, lightningcss, ...prepend } = options;

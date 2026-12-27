@@ -8,4 +8,5 @@ export { languageOptions, prependOverrides, type PrependOptions } from './config
 export { staticInterpolationSeverity } from './rules/no-static-interpolation.ts';
 export type { StaticKind } from './static-values.ts';
 export type { ScopeOptions } from './stylesheets.ts';
+export type { AuthoringStyle, AuthoringStyleOptions } from './rules/authoring-style.ts';
 export type { CompileOptions } from './rules/compile.ts';
